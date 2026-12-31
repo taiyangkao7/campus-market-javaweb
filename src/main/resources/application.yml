@@ -37,6 +37,7 @@ server:
       enabled: true
       force: true
     session:
+      tracking-modes: cookie
       timeout: 30m
       cookie:
         http-only: true

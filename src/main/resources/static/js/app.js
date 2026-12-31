@@ -1,7 +1,18 @@
 /* 同源 Ajax 统一入口：附带 CSRF；失败保留业务码，交给页面显示具体提示。 */
+function campusUrl(url) {
+  const target = new URL(url, window.location.href);
+  const base = (document.querySelector('meta[name="campus-base-path"]')?.content || '/').replace(/\/$/, '');
+  if (base && target.origin === window.location.origin && /^https?:$/.test(target.protocol)
+      && target.pathname !== base && !target.pathname.startsWith(base + '/')) {
+    target.pathname = base + target.pathname;
+  }
+  return target.href;
+}
+
 window.Campus = Object.freeze({
+  url: campusUrl,
   async request(url, options = {}) {
-    const target = new URL(url, window.location.href);
+    const target = new URL(campusUrl(url));
     if (target.origin !== window.location.origin) {
       throw new Error('仅支持同源请求');
     }

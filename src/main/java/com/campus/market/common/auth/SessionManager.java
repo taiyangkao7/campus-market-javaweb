@@ -27,11 +27,14 @@ public class SessionManager {
 
     /** 仅由认证 Service 在校验数据库账号状态和 BCrypt 密码后调用。 */
     public void establish(HttpServletRequest request, SessionUser verifiedUser) {
-        request.getSession(true);
-        request.changeSessionId();
-        // 自定义 Session 登录也刷新认证前的 CSRF 令牌；下一页 GET 自动生成新令牌。
-        csrfTokens.saveToken(null, request, null);
-        request.getSession().setAttribute(SessionKeys.CURRENT_USER, verifiedUser);
+        HttpSession session = request.getSession(true);
+        Object monitor = session instanceof AccountSession account ? account.authenticationMonitor() : session;
+        synchronized (monitor) {
+            request.changeSessionId();
+            // Only this account's CSRF token is rotated; other tabs retain theirs.
+            csrfTokens.saveToken(null, request, null);
+            request.getSession().setAttribute(SessionKeys.CURRENT_USER, verifiedUser);
+        }
     }
 
     public void invalidate(HttpServletRequest request) {

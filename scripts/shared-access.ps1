@@ -29,7 +29,7 @@ if ($unreadable -and -not $ValidateOnly) { throw '访问网关由管理员窗口
 if ($Action -eq 'Stop') { if ($running) { Stop-Process -Id $running.Id };return }
 if ($running -and -not $ValidateOnly) {
     if ([Uri]$record.origin -ne $origin -or $record.port -ne $Port) { throw '保护入口正在代理另一地址，请先停止。' }
-    if ($record.configVersion -eq 4) { return }
+    if ($record.configVersion -eq 5) { return }
 }
 if (-not (Test-Path $executable)) { & (Join-Path $PSScriptRoot 'install-caddy.ps1') }
 function New-AccessHash([string]$Secret) {
@@ -77,17 +77,18 @@ foreach ($name in $accounts.usernames) {
 $downloads=(Join-Path $root 'downloads').Replace('\','/')
 New-Item -ItemType Directory -Path $downloads -Force | Out-Null
 $lines+=@('    }',
-    '    @downloads path /team-downloads /team-downloads/*',
-    "    forward_auth @downloads $($origin.Authority) {",'        uri /internal/team-download-access',
-    '        header_up -Authorization','        header_up -Proxy-Authorization','        header_up X-Forwarded-Proto https','    }',
-    '    @sourcePage path /team-downloads /team-downloads/',
+    '    @downloads path_regexp downloads ^(/w/[a-f0-9]{32})?/team-downloads(/.*)?$',
+    "    forward_auth @downloads $($origin.Authority) {",'        uri {http.regexp.downloads.1}/internal/team-download-access',
+    '        header_up -Authorization','        header_up -Proxy-Authorization','        header_up -Forwarded','        header_up -X-Forwarded-Prefix','        header_up X-Forwarded-Proto https','    }',
+    '    @sourcePage path_regexp sourcePage ^(/w/[a-f0-9]{32})?/team-downloads/?$',
     '    handle @sourcePage {','        rewrite * /index.html',('        root * "'+$downloads+'"'),'        file_server','    }',
-    '    @sourceFiles path_regexp sourceFiles ^/team-downloads/(latest\.json|[0-9a-f]{64}/campus-market-starter\.zip)$',
-    '    handle @sourceFiles {','        uri strip_prefix /team-downloads',('        root * "'+$downloads+'"'),
+    '    @sourceFiles path_regexp sourceFiles ^(/w/[a-f0-9]{32})?/team-downloads/(latest\.json|[0-9a-f]{64}/campus-market-starter\.zip)$',
+    '    handle @sourceFiles {','        uri strip_prefix {http.regexp.sourceFiles.1}/team-downloads',('        root * "'+$downloads+'"'),
     '        @zip path *.zip','        header @zip Content-Disposition "attachment; filename=campus-market-starter.zip"',
     '        file_server','    }',
-    '    handle /team-downloads/* {','        respond 404','    }',
-    '    handle {',"        reverse_proxy $($origin.Authority) {",'            header_up -Authorization','            header_up -Proxy-Authorization','            header_up X-Forwarded-Proto https','        }','    }','}')
+    '    @invalidDownloads path_regexp invalidDownloads ^(/w/[a-f0-9]{32})?/team-downloads/.*$',
+    '    handle @invalidDownloads {','        respond 404','    }',
+    '    handle {',"        reverse_proxy $($origin.Authority) {",'            header_up -Authorization','            header_up -Proxy-Authorization','            header_up -Forwarded','            header_up -X-Forwarded-Prefix','            header_up X-Forwarded-Proto https','        }','    }','}')
 $config=Join-Path $root $(if($ValidateOnly){'Caddyfile.preview'}else{'Caddyfile'})
 [IO.File]::WriteAllText($config,($lines -join "`n"),[Text.UTF8Encoding]::new($false))
 $run=Join-Path $root ('access-'+[guid]::NewGuid().ToString('N'))
@@ -103,5 +104,5 @@ if ($ValidateOnly) { Write-Output '账号保护与管理员下载授权配置验
 if ($running) { Stop-Process -Id $running.Id;$running.WaitForExit(10000) | Out-Null }
 $arguments=@('run','--config',('"'+$config+'"'),'--adapter','caddyfile')
 $process=Start-Process $executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $run 'stdout.log') -RedirectStandardError (Join-Path $run 'stderr.log') -PassThru
-[ordered]@{pid=$process.Id;startTicks=[string]$process.StartTime.ToUniversalTime().Ticks;origin=$BaseUrl;port=$Port;config=$config;configVersion=4} | ConvertTo-Json | Set-Content $statePath -Encoding UTF8
+[ordered]@{pid=$process.Id;startTicks=[string]$process.StartTime.ToUniversalTime().Ticks;origin=$BaseUrl;port=$Port;config=$config;configVersion=5} | ConvertTo-Json | Set-Content $statePath -Encoding UTF8
 Write-Host "三账号访问保护已启动；账号密码仅保存在 $credentialsPath。"

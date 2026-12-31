@@ -39,6 +39,7 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .main-nav [aria-current="page"] { color: var(--accent); font-weight: 600; }
 .main-nav [aria-current="page"]::after { content: ""; position: absolute; bottom: 17px; height: 3px; border-radius: 3px; background: var(--accent); inset-inline: 6px; }
 .account-nav { display: flex; align-items: center; gap: 24px; margin-left: auto; }
+.multi-account-link { white-space: nowrap; font-size: 13px; }
 .utility-link { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 14px; }
 .publish-button { background: none; border: 0; padding: 0; color: inherit; }
 .account-link { max-width: 160px; overflow-wrap: anywhere; }

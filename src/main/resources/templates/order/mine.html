@@ -9,7 +9,7 @@
     <a class="button button-outline" th:href="@{/product/list}">去逛商品</a></div>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}">
     <h2>还没有订单</h2><p>购买申请或有人申请你的商品后，记录会显示在这里。</p>
-    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
+    <a class="text-link" th:if="${result.page > 1}" th:href="@{${navigation.first}}">返回第一页</a>
   </div>
   <div class="my-wanted-list">
     <article class="my-wanted-card" th:each="item : ${result.items}">

@@ -2,6 +2,6 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
 <section class="container announcement-page"><div class="catalog-heading"><div><p class="eyebrow">CAMPUS NOTICEBOARD</p><h1>校园公告</h1></div><p>查看校园集市的最新消息。</p></div>
   <div class="announcement-list"><article class="announcement-row" th:each="announcement : ${result.items}"><span class="announcement-symbol"><svg class="icon" aria-hidden="true"><use href="#icon-megaphone"/></svg></span><div><h2><a th:href="@{/announcement/detail/{id}(id=${announcement.id})}" th:text="${announcement.title}"></a></h2><p th:text="${#strings.abbreviate(announcement.content, 100)}"></p><time th:datetime="${announcement.publishedAt}" th:text="${#temporals.format(announcement.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></div></article></div>
-  <div class="empty-state" th:if="${#lists.isEmpty(result.items)}"><h2 th:text="${result.total > 0 ? '这一页没有公告' : '暂无已发布公告'}"></h2><p>新的消息发布后会出现在这里。</p><a th:if="${result.page > 1}" class="button button-outline" th:href="${navigation.first}">返回第一页</a></div>
+  <div class="empty-state" th:if="${#lists.isEmpty(result.items)}"><h2 th:text="${result.total > 0 ? '这一页没有公告' : '暂无已发布公告'}"></h2><p>新的消息发布后会出现在这里。</p><a th:if="${result.page > 1}" class="button button-outline" th:href="@{${navigation.first}}">返回第一页</a></div>
   <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
 </section></body></html>

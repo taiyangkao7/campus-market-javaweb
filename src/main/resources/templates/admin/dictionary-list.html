@@ -18,7 +18,7 @@
     <div class="filter-actions"><span class="muted" th:text="'共 ' + ${rows.size()} + ' 项'">共 0 项</span></div>
   </nav>
 
-  <form class="account-form" method="post" th:action="${basePath} + '/new'">
+  <form class="account-form" method="post" th:action="@{${basePath} + '/new'}">
     <div class="form-field">
       <label for="new-name" th:text="'新增' + ${kindLabel}">新增分类</label>
       <input id="new-name" name="name" type="text" th:maxlength="${maxNameLength}" required
@@ -39,7 +39,7 @@
       <tr th:each="row : ${rows}">
         <td th:text="${row.id()}">1</td>
         <td>
-          <form method="post" th:action="${basePath} + '/' + ${row.id()} + '/rename'">
+          <form method="post" th:action="@{${basePath} + '/' + ${row.id()} + '/rename'}">
             <input type="text" name="name" th:value="${row.name()}" th:maxlength="${maxNameLength}"
                    th:attr="aria-label='名称 ' + ${row.name()}" required>
             <button class="link-button" type="submit">改名</button>
@@ -51,13 +51,13 @@
         </td>
         <td th:text="${row.productCount()}">0</td>
         <td class="inline-actions">
-          <form method="post" th:if="${row.enabled()}" th:action="${basePath} + '/' + ${row.id()} + '/disable'">
+          <form method="post" th:if="${row.enabled()}" th:action="@{${basePath} + '/' + ${row.id()} + '/disable'}">
             <button class="link-button" type="submit">停用</button>
           </form>
-          <form method="post" th:unless="${row.enabled()}" th:action="${basePath} + '/' + ${row.id()} + '/enable'">
+          <form method="post" th:unless="${row.enabled()}" th:action="@{${basePath} + '/' + ${row.id()} + '/enable'}">
             <button class="link-button" type="submit">启用</button>
           </form>
-          <form method="post" th:action="${basePath} + '/' + ${row.id()} + '/delete'">
+          <form method="post" th:action="@{${basePath} + '/' + ${row.id()} + '/delete'}">
             <button class="link-button" type="submit">删除</button>
           </form>
         </td>

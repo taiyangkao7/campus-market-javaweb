@@ -63,7 +63,7 @@
             image.alt = item.file ? item.file.name : "已有商品照片";
             image.width = 240; image.height = 180;
             if (item.file && !item.url) item.url = URL.createObjectURL(item.file);
-            if (!item.previewError) image.src = item.path || item.url;
+            if (!item.previewError) image.src = window.Campus.url(item.path || item.url);
             else image.alt = "图片无法预览，请移除后重新选择";
             image.addEventListener("error", () => {
                 if (!selection.items.includes(item) || !image.isConnected

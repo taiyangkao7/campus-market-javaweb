@@ -7,7 +7,7 @@
   <nav class="inline-actions" aria-label="评价记录"><a class="button" aria-current="page" th:href="@{/user/reviews}">我发出的</a>
     <a class="button button-outline" th:href="@{/user/reviews/received}">我收到的</a></nav>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>还没有评价</h2><p>买家完成交易后，可在订单详情提交评价。</p>
-    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a></div>
+    <a class="text-link" th:if="${result.page > 1}" th:href="@{${navigation.first}}">返回第一页</a></div>
   <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
     <h2><a th:href="@{/order/{id}(id=${item.orderId})}" th:text="${item.titleSnapshot}"></a></h2>
     <p th:text="'评分：' + ${item.score} + '分'"></p>

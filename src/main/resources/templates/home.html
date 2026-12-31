@@ -12,15 +12,15 @@
   </div>
   <div class="container marketplace" id="market">
     <div class="catalog-heading" th:unless="${homePage}"><div><p class="eyebrow">CAMPUS FINDS</p><h1 th:text="${pageTitle}">逛商品</h1></div><p>在校园里，发现刚好需要的好物。</p></div>
-    <form method="get" th:action="${listPath}" class="catalog-form" role="search">
+    <form method="get" th:action="@{${listPath}}" class="catalog-form" role="search">
       <div class="browse-toolbar">
         <div class="market-search"><label class="sr-only" for="market-query">搜索商品</label><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
           <input id="market-query" name="keyword" type="search" maxlength="80" placeholder="搜索你想要的校园好物…" th:value="${search.keyword}">
           <button type="submit" class="button">搜索</button>
         </div>
         <div class="category-tabs" aria-label="商品分类">
-          <a class="category-tab" th:href="${search.categoryUrl(listPath, null)}" th:attr="aria-current=${search.categoryId == null ? 'page' : null}">全部</a>
-          <a class="category-tab" th:each="category : ${dictionaries.categories}" th:href="${search.categoryUrl(listPath, category.id)}" th:attr="aria-current=${search.categoryId == category.id ? 'page' : null}" th:text="${category.name}">教材书籍</a>
+          <a class="category-tab" th:href="@{${search.categoryUrl(listPath, null)}}" th:attr="aria-current=${search.categoryId == null ? 'page' : null}">全部</a>
+          <a class="category-tab" th:each="category : ${dictionaries.categories}" th:href="@{${search.categoryUrl(listPath, category.id)}}" th:attr="aria-current=${search.categoryId == category.id ? 'page' : null}" th:text="${category.name}">教材书籍</a>
         </div>
       </div>
       <input type="hidden" name="categoryId" th:if="${search.categoryId != null}" th:value="${search.categoryId}">
@@ -30,7 +30,7 @@
           <div class="price-range"><label for="min-price">价格</label><input id="min-price" name="minPrice" type="number" min="0" max="99999999.99" step="0.01" placeholder="最低价" aria-label="最低价格" th:value="${search.minPrice}"><span aria-hidden="true">—</span><input id="max-price" name="maxPrice" type="number" min="0" max="99999999.99" step="0.01" placeholder="最高价" aria-label="最高价格" th:value="${search.maxPrice}"></div>
           <label class="filter-field" for="market-sort">排序<select id="market-sort" name="sort"><option value="latest" th:selected="${search.sort == 'latest'}">最新发布</option><option value="popular" th:selected="${search.sort == 'popular'}">收藏人数最多</option></select></label>
         </div>
-        <div class="filter-actions"><button type="submit" class="button button-small">应用筛选</button><a class="text-link" th:href="${listPath}">清除筛选</a></div>
+        <div class="filter-actions"><button type="submit" class="button button-small">应用筛选</button><a class="text-link" th:href="@{${listPath}}">清除筛选</a></div>
       </div>
       <details class="textbook-filters" th:open="${search.courseName != null or search.major != null or search.edition != null}">
         <summary>按教材课程、专业和版本查找</summary>
@@ -40,7 +40,7 @@
     <div class="market-columns">
       <div class="product-section">
         <div class="product-section-heading"><h2 th:text="${search.sort == 'popular' ? '大家收藏的好物' : '发现校园好物'}">发现校园好物</h2><span class="result-count">共 <strong th:text="${result.total}">0</strong> 件</span></div>
-        <div class="catalog-sort-links"><a th:href="${search.sortUrl(listPath, 'latest')}" th:attr="aria-current=${search.sort == 'latest' ? 'page' : null}">最新发布</a><a th:href="${search.sortUrl(listPath, 'popular')}" th:attr="aria-current=${search.sort == 'popular' ? 'page' : null}">热门商品</a><span th:if="${search.sort == 'popular'}">按收藏人数排序</span></div>
+        <div class="catalog-sort-links"><a th:href="@{${search.sortUrl(listPath, 'latest')}}" th:attr="aria-current=${search.sort == 'latest' ? 'page' : null}">最新发布</a><a th:href="@{${search.sortUrl(listPath, 'popular')}}" th:attr="aria-current=${search.sort == 'popular' ? 'page' : null}">热门商品</a><span th:if="${search.sort == 'popular'}">按收藏人数排序</span></div>
         <div class="product-grid">
           <article class="product-card" th:each="product : ${result.items}">
             <a class="product-open" th:href="@{/product/detail/{id}(id=${product.id})}">
@@ -55,8 +55,8 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
           <h3 th:text="${result.total > 0 ? '这一页没有商品' : (search.filtered() ? '暂无符合条件的商品' : '暂时没有在售商品')}">暂无符合条件的商品</h3>
           <p>试试其他关键词，或放宽筛选条件。</p>
-          <a class="button button-outline" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
-          <a class="button button-outline" th:href="${listPath}">清除筛选</a>
+          <a class="button button-outline" th:if="${result.page > 1}" th:href="@{${navigation.first}}">返回第一页</a>
+          <a class="button button-outline" th:href="@{${listPath}}">清除筛选</a>
         </div>
         <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
         <p class="preview-footnote" th:if="${previewMode}">当前为预览示例数据，搜索、详情与分页均从本次运行的数据库读取。</p>

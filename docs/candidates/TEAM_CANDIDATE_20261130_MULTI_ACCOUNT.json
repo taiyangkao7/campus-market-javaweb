@@ -1,0 +1,1447 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "TEAM-20261130-MULTI-ACCOUNT",
+  "files": [
+    {
+      "path": ".mvn/wrapper/maven-wrapper.properties",
+      "sha256": "8f2a4438810348270d9d98f8d6d530541ddb7271e373db207e8ac381e0e35b62"
+    },
+    {
+      "path": "mvnw",
+      "sha256": "cae96cef89ebea3531221f4ae17c23cf8edf67d00eae8306d4186ae1bbed4d02"
+    },
+    {
+      "path": "mvnw.cmd",
+      "sha256": "a0290c8daa4f802f8517ad6b387af92330d3dcde04eca010c7344935ea803130"
+    },
+    {
+      "path": "pom.xml",
+      "sha256": "b204d1982a751be0839e86d0aa05708ed968069a8ca558bea3b22de74721f322"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "sha256": "99d5fddb31d35e31e3969965fd8ec4cdc9f2e0ca7842dfd80b7e198fd518c91e"
+    },
+    {
+      "path": "scripts/install-caddy.ps1",
+      "sha256": "ee123a43e86128ce06ab9ba105db40c870e684ca661f337464b8646934178d66"
+    },
+    {
+      "path": "scripts/install-cloudflared.ps1",
+      "sha256": "d68b864a897156a752a96397b0076a1362871987c33c37891611f196255935e1"
+    },
+    {
+      "path": "scripts/measure-page-performance.mjs",
+      "sha256": "3b9042b311e87940f2ec908796105b1fa0e82cfd9eb1999542026d97c166316b"
+    },
+    {
+      "path": "scripts/measure-trade-performance.ps1",
+      "sha256": "a1340c6cc7f4f4517a90a8f189bf7e76d4f0ec1426bd68e1c20890697ea529a2"
+    },
+    {
+      "path": "scripts/package-release.ps1",
+      "sha256": "49d198f4023d0bca4b8f5c669fe47a3c6369ee5c864a456409df702cd4532634"
+    },
+    {
+      "path": "scripts/package-team.ps1",
+      "sha256": "cbe7d264ce8ec899bfd574ac6d3fb1cfd69340bc7830e8e7871f7b4e30e4374f"
+    },
+    {
+      "path": "scripts/publish-source-download.ps1",
+      "sha256": "d06836a6b777df016255cf6ac15b85558eb7c1d353ec4d4aa6a5eed88877ec2a"
+    },
+    {
+      "path": "scripts/share-site-core.ps1",
+      "sha256": "cd0d0f46a2a0044640dc9b909d1b32d7858a65020560dcfd9e9301dd3c82d8b1"
+    },
+    {
+      "path": "scripts/share-site.ps1",
+      "sha256": "474041951c2b64bd6b4f73acba585d0be82c9484f2cdbb184dad72e1136ee556"
+    },
+    {
+      "path": "scripts/shared-access.ps1",
+      "sha256": "bc6360bd1d2817ea0a8f5ae3c08d5c48d69218d8370ceca964de5675d8ef20c9"
+    },
+    {
+      "path": "scripts/shared-mysql.ps1",
+      "sha256": "b1e512d1b41987fba5d9e9cd49a84915d8c9dcf668f1d52614d3aeb9cca01377"
+    },
+    {
+      "path": "scripts/smoke-mysql.ps1",
+      "sha256": "a831189cf63efe3c9bd66a21214d4a90555727e000ee056b1fdd5a9345a6b570"
+    },
+    {
+      "path": "scripts/source-download-page.html",
+      "sha256": "a5cc0f0531e64e1d5c7cc775218c5eab6d813ee1acf6de4902824c7b8d9daac6"
+    },
+    {
+      "path": "scripts/start-release.ps1",
+      "sha256": "0f63f90e6c9baa3bd627880776910d5d0231c7d3730e7a0313d752642d87debe"
+    },
+    {
+      "path": "scripts/start-team-site.ps1",
+      "sha256": "fded5ee55c1cf7cb27d77a0c0b0958f872ad1da3c990e0991f1805b06f65e824"
+    },
+    {
+      "path": "scripts/start.ps1",
+      "sha256": "500294bb42f272bae379e97c7e67cff659a9a03b0d493aa7bc10c0ab4867c7e7"
+    },
+    {
+      "path": "scripts/team-acceptance-cases.json",
+      "sha256": "22174d6e785a94c27ddb4100adf331fbe352f1bf16155022f534e4a32b1709f2"
+    },
+    {
+      "path": "scripts/team-acceptance.cmd",
+      "sha256": "a3400c0890ce594fa670f854eab7deda07d16be22360926f657a20c8a2686fa4"
+    },
+    {
+      "path": "scripts/team-acceptance.html",
+      "sha256": "33b418f5e724e32f67858bf498554937759e98c432de6e1eb5ed6b15a0a0f603"
+    },
+    {
+      "path": "scripts/team-acceptance.mjs",
+      "sha256": "29346e30475b291f678c43599274c81c68d68578ead2a223ead667a9ee054a3d"
+    },
+    {
+      "path": "scripts/team-acceptance.ps1",
+      "sha256": "5c834c0d7e781581bbb62e25c571d0fe4c1e9c4ef6ad20fc35b5e54680bc5241"
+    },
+    {
+      "path": "scripts/test-build-evidence.ps1",
+      "sha256": "b777d6a159c0f5b8f580e302a0cf7425b57ce6d408bc776a148f5e0c8bb971ab"
+    },
+    {
+      "path": "scripts/test-team-acceptance.mjs",
+      "sha256": "4547ef0d8ec4851d752d07f0208fc594f8a39330b5964f113aeca0b9cdd4a89f"
+    },
+    {
+      "path": "scripts/tests/BuildEvidence.Tests.ps1",
+      "sha256": "0970aef66aa7d96b2e996e4105f69c39f005d4a778f10310f827d1718f0fb366"
+    },
+    {
+      "path": "scripts/tests/SourcePublication.Tests.ps1",
+      "sha256": "9eb8fc1cdae7b969f051b28e91aae5526db5877ab87f2e5f188db4dd3cde318e"
+    },
+    {
+      "path": "scripts/tests/TunnelRecovery.Tests.ps1",
+      "sha256": "0f22298ab4b56fddd878bc42394de18b8d218050a18ae8f766c811bf4254970f"
+    },
+    {
+      "path": "scripts/tunnel-health.ps1",
+      "sha256": "454e80be46688de5cd68a3b401df2bf3f573be621b08576f01fb295b5cfa4d39"
+    },
+    {
+      "path": "scripts/tunnel-supervisor.ps1",
+      "sha256": "c04bed3501c99d9e65b8c8611e05c32ff0ad2ec0da195a254b447d47405a0e84"
+    },
+    {
+      "path": "scripts/verify-catalog-ui.mjs",
+      "sha256": "a214ca0c10cec5fcd4495d8f993783bf77fbe4e1687d65f799f0fac44d48fee8"
+    },
+    {
+      "path": "scripts/verify-catalog.mjs",
+      "sha256": "66b4c6cc63f3d01d6049e33073dd3df5264426af06a7e9d82fb9f5c3c7165d4a"
+    },
+    {
+      "path": "scripts/verify-collections-ui.mjs",
+      "sha256": "348b5920298517faf6442de181c354848be041f3261a87160e55be9962f56faa"
+    },
+    {
+      "path": "scripts/verify-collections.mjs",
+      "sha256": "c3fd8cd26ebd44d4719bca2046c725a54796722feccba218c93768617b2a3817"
+    },
+    {
+      "path": "scripts/verify-contracts.ps1",
+      "sha256": "c4b2faae3a9ed8dcc7d70fa0934730dde918d3ebb1b660999b6a27bfea0931c3"
+    },
+    {
+      "path": "scripts/verify-delivery.ps1",
+      "sha256": "2a5ad09b4b4151c81343c7be9e5f054193aed02917ed2a2275342d6a55de8e33"
+    },
+    {
+      "path": "scripts/verify-local.ps1",
+      "sha256": "05f0919ac4affc3f70ac35c9afcd24d54cd38d2d06594699c70e0dc78f785992"
+    },
+    {
+      "path": "scripts/verify-recovery-ui.mjs",
+      "sha256": "26aa751e1b57fedd7374d2ea0e220dff2943ed5b50294885718ee109fa43a0de"
+    },
+    {
+      "path": "scripts/verify-recovery.mjs",
+      "sha256": "bc25b0d66f223edadd8ee628a693542c4154048aa9f8e50ee64fe69898cc2c70"
+    },
+    {
+      "path": "scripts/verify-shared-access.mjs",
+      "sha256": "35c344744a8675b8e089587d8d8028b1c7815a303743ef42f4a8352c0455a2df"
+    },
+    {
+      "path": "scripts/verify-shared-browser.mjs",
+      "sha256": "ef277d249b6041272768c6069de4cb55eed45f2310bfa5e9cefdbf1d83dc0987"
+    },
+    {
+      "path": "scripts/verify-source-download.mjs",
+      "sha256": "2fb5dc30c16b25fbce772e97528ac9ebf63e364371b11a972c17622aa6d0fcc8"
+    },
+    {
+      "path": "scripts/verify-trade-db-restart.ps1",
+      "sha256": "13f5c329ddfe2deb1724fc6ab09a6eb0eadfdbfc8a4264a3e7c2bde5d3ed67ac"
+    },
+    {
+      "path": "scripts/verify-trade-http.ps1",
+      "sha256": "08b5b546e922b58193368298ba6c5948226350fe549c59489168e467564f1e66"
+    },
+    {
+      "path": "scripts/verify-trade-layout.mjs",
+      "sha256": "7fba753ba142578aa22d0c3bcd9a0773875b044223084f389d19576e0d0b5ab0"
+    },
+    {
+      "path": "scripts/verify-trade-layout.ps1",
+      "sha256": "981343b2d9b0304f9640223928b01b2ccdc072fbc126495ad88e88b4a997c44f"
+    },
+    {
+      "path": "scripts/verify-users.mjs",
+      "sha256": "d1dcc38c9272a2f416e0fe7adcec629a48db264fcc5b727ba46f2c03f82ec594"
+    },
+    {
+      "path": "src/main/java/com/campus/market/CampusMarketApplication.java",
+      "sha256": "fdf676bba84be9c3b6bceeaf72152b89c55d1c260419992549aaa7c22f963af6"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/api/ApiResponse.java",
+      "sha256": "e88e7dc63bcde1715d0b54e85cd76fbc8617d6edfe9bd6df58ecd5292657b14c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/api/ErrorCode.java",
+      "sha256": "b0339957baf58922dfd944f377d137c6f8003ba6c2452da5689ff426fb6ae35c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/AccountContextFilter.java",
+      "sha256": "7fe37e8e7d90abeec0fd1103ff57bfced62386d90a3ff27be718d4187b798d09"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/AccountRequest.java",
+      "sha256": "94b0acecbcfeacb41ad6c437b7ba69088da77114066a6382f1f9849aed4b769d"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/AccountSession.java",
+      "sha256": "18deed3eb0e28afede51dc61b27a8a9d1123cf3c9c6da759b4ab9ec05932a694"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/ActorAccess.java",
+      "sha256": "92b8a65ce8aab16198fbe05fbce09a1792173a644d1cb949ebd056c73cecccdf"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/AdminRequired.java",
+      "sha256": "a13478a706a738fbc5917a7b838c25bcc35b925f34ae03648d422ae3711aa8ae"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/AuthenticationInterceptor.java",
+      "sha256": "68b551b8dad1635cea1109fe25f93c9f15e2bbe3be4fbd22600db71d8d0a4289"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/PublicEndpoint.java",
+      "sha256": "623787a31732a2eb40fbb5cc071282f9f8079835dd491672dded3735b976446e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/SessionKeys.java",
+      "sha256": "94e8212239503355d85a5dcd4a54f8c6dc7d989cadf3a55a4e23e53df1debd4c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/SessionManager.java",
+      "sha256": "4c98426fecf7d1e62fdbd1cc42305ccef7d4ec47078f0d9f92f8fcf919fe4b91"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/SessionUser.java",
+      "sha256": "14d6cc5cea0332ce97ef9018251ead62a5b1be4649dc52423605ed77ebfe789c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/auth/TeamDownloadAccess.java",
+      "sha256": "6b36914e063c909cd06782985bea0ce1a01636ffeb4b77d989744b1445c00552"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/exception/BusinessException.java",
+      "sha256": "7fe9dce39e492ae57a0d97934d55d6db17a32c070fff4b7398295805ffc5acda"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/page/PageRequest.java",
+      "sha256": "53938ed19087b90d3f26b59b6f7863e7ececcaa9a04b0b6ef0c136c8481e83e4"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/page/PageResult.java",
+      "sha256": "d28865b47bacb18b95ead28824e8c6727d9e406bb052d8554c4c9372da72c20b"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/AnnouncementStatus.java",
+      "sha256": "9a488424b5037fb85bc36bc930fbebe9033a273e56b497f3c3c155c5926948dd"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/AuditStatus.java",
+      "sha256": "0f22b65be240febb109f0c6ab0effdb4b355ca98a870fe7541359ff081e6440a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/OrderStatus.java",
+      "sha256": "b5d20e1cb2447cb40e9129812fd849dc656cf8053fc2919185e764a57892f89d"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/ProductTradeStatus.java",
+      "sha256": "0ba01fed32f8aa8a33a8dc211a05365b22f413e084ba22de3d41739e225ddeb0"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/ReportStatus.java",
+      "sha256": "dfa85973485ad26cbf9604da8dafa4c83a004a6013a9baf2e137014f63c81e98"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/Role.java",
+      "sha256": "0fc3a6b3888880c054fa14ef3ed0996561a97d428c821a11bb980987bed525f0"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/status/WantedStatus.java",
+      "sha256": "5e57112f5688791f7f303dd58f20f715ed24991af603402473577ce5da3c01d5"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/ApplicationErrorController.java",
+      "sha256": "6f7523aaca9b05867d85c464d71965109916bc990ff076428dde49b1fc34fcb8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/ErrorResponder.java",
+      "sha256": "8209505599a0d7dc4279224693d7f4e5a772df119c770455ebcca9e0966b9bd3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/FormSupport.java",
+      "sha256": "29cac8ccbd1c11623b08c60e58c263c1b5f3a498908e3c75499d6c515c419b8c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/GlobalExceptionHandler.java",
+      "sha256": "658746f502260fd9a5ba3de8b8aac1c3c60fa249c7989c1990fb2ab8f1d301f8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/PageModelAdvice.java",
+      "sha256": "7dbc2c1a7770e0672bdf1cd1ea6b5699cd49c6feb773ad8477ab484ca078f706"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/RequestType.java",
+      "sha256": "ff601a075a260f77d835abdb8cdd923b454cde135c8f3cd846bacdedf671cea4"
+    },
+    {
+      "path": "src/main/java/com/campus/market/common/web/TeamDownloadAuthorizationController.java",
+      "sha256": "bf8b1121a2fb8594fb0c2e26d2a78b8d9a94317e2e406b95ed9df953c00d6465"
+    },
+    {
+      "path": "src/main/java/com/campus/market/config/SecurityConfig.java",
+      "sha256": "1f7be091c971bf2870a6f95883c3b76564ee95c80b09791ba08b5128aed3774e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/config/WebMvcConfig.java",
+      "sha256": "44b5b8e5ffc36727e13efe526c49d76208a38a7c85c3b8ec0b328301090986ca"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/controller/AdminAnnouncementController.java",
+      "sha256": "6217d3d9a338766a844d563cd464d89c53e2e8491fc117564b71dce62925d65f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/controller/PublicAnnouncementController.java",
+      "sha256": "048049dc1d15470d576fc11cdec278c02dae663dcbf6e5cf0461f39adaa62344"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/dto/PublicAnnouncement.java",
+      "sha256": "39f78c5ef609d62f98b172e50dd400804088447d6d66e1975d39e4e75abe6280"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/repository/AdminAnnouncementRepository.java",
+      "sha256": "0862556921ad307c4e629f1a92e3eb393efd08cd81ce6b613ae51cf3c48d8800"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/repository/PublicAnnouncementRepository.java",
+      "sha256": "ca1fd544189be026c76c478249fa0bcde9c42decbfe6526f6d1ddaa2bdbb6ef7"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/service/AdminAnnouncementService.java",
+      "sha256": "d3a5a74c48590a8ec9da22bfac8ac312b20751fdc260dd34b64d861c3b8b501d"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/announcement/service/PublicAnnouncementService.java",
+      "sha256": "67db3d6646def877b78cd3725a0e13538c45c9eba8886ce140f43ae89b2e92f8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/audit/controller/ProductAuditController.java",
+      "sha256": "79d04361c9b734f6e3bf33b566ba90f5451f3538aa3246ae4c07e32cfca99a27"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/audit/repository/ProductAuditRepository.java",
+      "sha256": "43aebd0b376fcf544ffb904e56776e507ed585f426d6864b9dc1041a906cee65"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/audit/service/ProductAuditService.java",
+      "sha256": "6a7321bfe9d1e6b0317cd20521f12dc620307bff72eeda599b31e74d51c687ca"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/AdminDictionaryController.java",
+      "sha256": "39ecb911ec412d5a733090046a65a18080d958ec9d685c2f68d540d477f478ac"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/DictionaryController.java",
+      "sha256": "fde992b63dd6633e1c034d708d29b1add41be44eb08cfeeb74c14960fb5a09ac"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/ProductPageModel.java",
+      "sha256": "889132cc808113af69fa080a8dc798bdf06e80dc1e9f58cb2890388e2652d6b7"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java",
+      "sha256": "b302c340c76df07879915698a0bc8c0143e8612f4544f6d3f8c53f38bef16593"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/dto/PageNavigation.java",
+      "sha256": "9f38542b2d00d80928da154bdce1402bf34f5a78b6c2c86338c392d5f755fa0f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/dto/ProductSearch.java",
+      "sha256": "ecacb284eeda149cba31535aa1074c31436e46d94625ec5011a5f3fcfaefb0d1"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/dto/PublicImage.java",
+      "sha256": "390389a32bf953e4021e2e1bbd48ac33c15dd770efc0d137ab72863504cc0da6"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/dto/PublicProduct.java",
+      "sha256": "b133a8c53fd619b4f2eb094fa2fcf78bd1fe93ae9e89866b11b36eec4385c3d6"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/repository/AdminDictionaryRepository.java",
+      "sha256": "22c334af54f45735e320dbb1e8b476656f0a5ad4a4833a1fd18f6dfa9e82e376"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/repository/DictionaryRepository.java",
+      "sha256": "234861764dec0f87d5bc482d12109200a67a4be45d6b97ad90230baad2d2b09a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/repository/PublicProductRepository.java",
+      "sha256": "f167776daf4300fce47fedded618e3038269afb192086e07bfb690a3e7d19cb4"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/service/AdminDictionaryService.java",
+      "sha256": "99c5790e97df847a341e0877ffd7214db7d91191b6c03feed09eaeada90ef0ab"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/service/DictionaryService.java",
+      "sha256": "9fd18925eef469fc3ab38ad05f576ac7e0047a667a88dde1eab15d342ea2c7db"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/service/PublicProductService.java",
+      "sha256": "02444d3a69f8c1f2d7a76bc4bc9d2f667496daacedfe73f5e0d94dfd7ecb903e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/favorite/controller/FavoriteController.java",
+      "sha256": "ef2245e10ff17b2c48cb38b8e48696da3caf2ed260136666a5f9ea679d16483a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/favorite/dto/FavoriteInput.java",
+      "sha256": "1d56287c142816ef81020c831768748626dc2003ef44436b1b1ef75f00806b98"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/favorite/dto/OwnFavorite.java",
+      "sha256": "e22e602f425f1bdef3d814a41fc7100fea0e564236916ac08e40dd3a8fc394d7"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/favorite/repository/FavoriteRepository.java",
+      "sha256": "fd3f120714875c194dceb009e3ab04bfac066f724b4a3ae9f6b952f412fe54a3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/favorite/service/FavoriteService.java",
+      "sha256": "81065cb75bd4ab0196ec616f02cf9a0e94eb26bb2ca9e27b7f1e196b72fc4e79"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/message/controller/ProductMessageController.java",
+      "sha256": "486811b5ee1b5672d7588afce5ed43783c720619ccabf3b82f829230eb4a9105"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/message/repository/ProductMessageRepository.java",
+      "sha256": "ecc1cd1d10e62e12db85dd4d9cdf8d085e8ecdc27fac0f202b2c90b1e958cb55"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/message/service/ProductMessageService.java",
+      "sha256": "a981de76fb60e5bf1934d3b571bd8210fb5956871f3ab30d19cab71b6379bdbd"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/portal/PreviewAdminBootstrap.java",
+      "sha256": "d5f3a35fbed4c7faf9ff284c3fb827063a65e3df96b790b1bca21c546d98f683"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/portal/PreviewCatalogData.java",
+      "sha256": "39a5a42cc8a2ed5c8760c3afd7bdd1464379eb46101507f367b722ee6ba552c2"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/portal/controller/PortalController.java",
+      "sha256": "8782cb5c75b060e45e9cad7d631b7f900431a78b90e47921d4170432efea4e68"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/controller/ProductController.java",
+      "sha256": "7ed0d17ec8e85fb9877ea9619b88f6d74cc9197c34eca7957af92ad10a9b138c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/controller/ProductImageController.java",
+      "sha256": "26588c38f2aeefe8a4932e1c1b15c90c045ad4831ebdae8d9def9c027f3c505c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/dto/ProductForm.java",
+      "sha256": "83a9b190230df735303f431387fd3797385c6b3c4675b27a1968691e29015fe7"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/JpegExifOrientation.java",
+      "sha256": "157765fa7be7914723dfcc3f421d667e102b09d49d7a901c116f227a42417bde"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/ProductImageCleanup.java",
+      "sha256": "2951868e09150f3fec1683327b18a6c8042ea7f179183b7312608219ffcae037"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/ProductImageException.java",
+      "sha256": "9885750a28f7867aa86cbf6195dd98d6d748037987e232fec63cba5ef1f0d852"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/ProductImageRepository.java",
+      "sha256": "ab734d48c45031e96a9966bb29fea364ad6ab72f413c767db798917173e73fb8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/ProductImageService.java",
+      "sha256": "ae5a5a74915b987a9e8c5b2fbb4312c50853aa558e33dbe5a5353499fd7553aa"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/image/ProductImageStorage.java",
+      "sha256": "2f901ff6625538186e11d2dd7d041193eed3a2fd64e60829cd5b104eb2128fcf"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/integration/OwnProductsPage.java",
+      "sha256": "4bf9620db3691cfdc54190436b11c88b8d7f6663c5c0ac8ce78c010f10ba7c00"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/repository/ProductRepository.java",
+      "sha256": "3698322377031a65cfc789b0d47bf24aabf00c54a5cee4a34db9e034138d244f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/service/ProductService.java",
+      "sha256": "a8276b0f2d1a84937ef6e20dbd74158294f96dec9d8183ee9411334903085075"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/controller/AdminReportController.java",
+      "sha256": "dd03abd8ec6e1923f0ea52352b34a727e8f8706ad35e2bb3b1c4a5456d7b672c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/controller/ReportEntryController.java",
+      "sha256": "abc39bdfa29ea7f732a59ca480b2f51289e935f714476087f83a8cb28647fc4f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/controller/ReportMessageController.java",
+      "sha256": "8bc952fed176b3e97cac83eae073b620d7b00274f0aa8fb23635e6db7e14e2b4"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/dto/ReportForm.java",
+      "sha256": "721fb61f6a7053209f89cd2e910b3c5c6a1a476c57d70ddf3e2899bd5b5913d1"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/integration/ProductReportSubmission.java",
+      "sha256": "56982dde9bf85b58cfd8f60770e423947f56f9480c0a8b4e3f89910cad0b4cfd"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/repository/ProductReportRepository.java",
+      "sha256": "ad61add25e914eea0f094d22cd2b728956ffec4333e818144f1998bc06ad7e1b"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/service/AdminReportService.java",
+      "sha256": "902e9f9d69f249d5e94a5e9d7dfc99320f7942426f413c4b720c8b69b6c200c3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/service/MessageReportService.java",
+      "sha256": "8b29aca245c7dc3e2abba93ebceee7a738e420ee5f1e05af3a314255c0c92856"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/report/service/ProductReportService.java",
+      "sha256": "20fe13508799a4d3b82cd664993bb2b5c78b8ee7161e040f9e288eddcf3de072"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/statistics/controller/AdminStatisticsController.java",
+      "sha256": "6e03a8c1d8da426597aab43ce0f532865ccc58902f9daddfdddaff50d023e312"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/statistics/dto/StatisticsChartSummary.java",
+      "sha256": "428727780ab98b0f0c4f819b1eec312f06e6134873e1f43ef1f4da5114b99bcb"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/statistics/repository/StatisticsChartRepository.java",
+      "sha256": "b6fb3e5714ce8ed7db03e4ba8c186a088107ba2dc1091d1d2038bba8d8f9e8fb"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/statistics/service/AdminStatisticsService.java",
+      "sha256": "440ff388341742220eec7985ff5b17550ac9d7b4588c61edaf75e0225e0bd9fc"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/OrderApiController.java",
+      "sha256": "e54738d3f8815e5fe3ccbb1840ea5adc58495fec6d10228702d8867758d35d58"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/OrderPageController.java",
+      "sha256": "ff53941d0a09a89fbd7037c390e9a835027ba5d5dc96496a2373d950c5ccccc3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java",
+      "sha256": "b1f1552e4069aab4c0e33fd92eda0eb4e4cf1e7c493291d88cdd6baf70955f14"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/PurchaseEntryController.java",
+      "sha256": "da400fba71abdc03e6489a8d0cde989884aaff615385484ccff7df17ae38381a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/ReceivedReviewController.java",
+      "sha256": "24578985887bb0db35af5541a8590592bc7062102b90c5d5c72466d6945b29cf"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java",
+      "sha256": "676dc89472c9b59fafc0bcf16c30335be119a74792ad045ad1e4c862e5133ff3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java",
+      "sha256": "a0ff8767e12447e4d28e3dcb9c2c589520f0158714fc5a1d60a563114e35fae8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/dto/OrderForms.java",
+      "sha256": "157deec24f1cae7571730f5a777605488fa91f9b3148b125ba896bac1f0d6d91"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/integration/OrderPurchase.java",
+      "sha256": "5e5ed93233a1bbe3581d3d4525d2bc4724e1bd21f486cc2d2f6189d8f4113f65"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/integration/OwnOrdersPage.java",
+      "sha256": "7c08b37cafe1e7e274a2cd1f6c8ca79b7b33b0387a296b9a18ce03460a500321"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/integration/OwnReviewsPage.java",
+      "sha256": "8c7e9062fe6fa3147e43bfa03be9f82138d634106de172ca3604e14eb5802941"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/integration/ProductPurchase.java",
+      "sha256": "55a5548d577385972904e34653d8dcb5ad871b289ca8935c227dcad2dac5266e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/OrderRepository.java",
+      "sha256": "2d13fc3a4e8bcad81c146d18ca5acd4700bede5ac941ec5bc8cdc6d8cab7172b"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java",
+      "sha256": "957c965e7c2006b4314812b0e65d446ca207c92a33116165aaa3c99febd16425"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java",
+      "sha256": "d108edb62b97477ef0ded9170d061009019b485009ce6c45645ac47cb244b6d5"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/TradeRepository.java",
+      "sha256": "b6500697a18683e762d6599cf96016f9bfd02a7a27892c02e0a939f7644ab378"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/OrderContactService.java",
+      "sha256": "11b8681a69fca87125bd8826fc0c47f85f9b7a2f85b933bfa840b39209037669"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/OrderQueryService.java",
+      "sha256": "6ae32217e91456eb1adf628d7c3d242d8b556a8a8473eeec89ad9f642020ddbd"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/PurchaseEntryService.java",
+      "sha256": "beeba744a571561f4f806680826f0269124d62a2eb290db5cbcb224eb2ad90e3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/ReviewService.java",
+      "sha256": "1ad7aa7675c4224c1feecc6654476ab3190541513cbcf89a3037ed9608417ca5"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/TradeModerationQueryService.java",
+      "sha256": "e42380d082c413dd7dd59180f9ef5d2b3e823f88e693e3aaf5e24dfdec727634"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/TradeStateService.java",
+      "sha256": "a2246a7a5d3ad5d4809a42e1932192c20381dc1eca23e570433ab87aadf3dc7f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/controller/AdminUserController.java",
+      "sha256": "870b9084447cb30ea37578efaa4a4b23659332eee2938cf5bc90bca929f0368b"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/controller/AuthController.java",
+      "sha256": "541a3d38501ae5f799939b537bd26851c48866f192867e91a94e872059a13472"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/controller/MemberController.java",
+      "sha256": "f77ae721e156cdd6e5806fb1eb87970ffd06a948439227200da90d732f34aecd"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/controller/RecoveryController.java",
+      "sha256": "da44778966e0232a892195b6aba4895dc3c0423b35239de7ebcd24c41cf56428"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/LoginForm.java",
+      "sha256": "d2587374a6995dc9e9307f1dbc187de0daf6bda1649dbf4ca12d30eb40d56f23"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/MemberSection.java",
+      "sha256": "8ee4a4da59f0967951e1cc4a89886f80671426c9d38ac2d32e9900a5f7ae4d73"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/OwnProfile.java",
+      "sha256": "263cbf47973e7c3f192822d8cc52d06224f917455696f8252988c311bec54e50"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/ProfileForm.java",
+      "sha256": "3ddcafa8875f9f31cfb4612d7d72d81b20e817df6267e59b85f12b121958a331"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/RecoveryForm.java",
+      "sha256": "c4f9221a1582490c50712370c3b798db2bff6fdf77bd176c027e94b75334ad26"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/RecoveryIssueForm.java",
+      "sha256": "afc03eff561ebaa78016b429576adec53c4264afd11683f2c7d14592d206bcae"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/dto/RegisterForm.java",
+      "sha256": "071036d969db653b4ed5dcce9ba404e005a9fba362b4a301c634ee8c575fe170"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/integration/MemberActivityPage.java",
+      "sha256": "74eb7b7ddbf7ba1a6604a1735b18b35f8e3e2ae9ed07c94c5d160cdb5a65c3f9"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/repository/AdminUserRepository.java",
+      "sha256": "873aa50196c58169bef47f88172fe4ab1068ffc29ecb9aeef40921ce353319c3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/repository/UserAccountRepository.java",
+      "sha256": "137e782b530a84002a6419a535ac24ae4792f260bb8e794d57b1a5326858bc5a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/repository/UserIdentityRepository.java",
+      "sha256": "bfc2a65f5122b4e301de2888417d2a767a99925a73a24114449317710aebba5a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/service/AccountRecoveryService.java",
+      "sha256": "f1ea4a010b4068dadafd60fc33e66f45141af7e9936415eb5d7ba47678d09879"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/service/AdminUserService.java",
+      "sha256": "351f241d56d447f458adf70841476500654246da3c1f0889feb1ece9ab378eb2"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/service/MemberActivityService.java",
+      "sha256": "1274441a9ce4850dc0dcae81f6121e7cb49df5395961ad6624eda0f17e19e12d"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/service/OwnProfileService.java",
+      "sha256": "2a37d1dcdabebf2c4d05012f34afa2f85544fa420623b0f5e9da82cf19d303e9"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/service/UserAccountService.java",
+      "sha256": "e1bf5052b295944334007740539814b6a5ea2fb4945a041a70af01d21f229fee"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/validation/AccountNames.java",
+      "sha256": "5a5ee01aca0d9562b8702c8b2a5a7650b4081210d21755735a767373ba8d8da2"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/validation/PasswordValidator.java",
+      "sha256": "fea402da02b049954bf643dbf63e808154e49d013b2394561f31f3c9e2ce5892"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/user/validation/ValidPassword.java",
+      "sha256": "1eb2c7b20bf8c97b3a30cad89ba246357a1aceccefc0b0dbff1550585b69525c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/controller/WantedApiController.java",
+      "sha256": "247fb338fe0385a5fa39d2dfe6f1fab1313a0be42d37ab583d483f592eb62f3a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/controller/WantedPageController.java",
+      "sha256": "f878617e4cdc85dd42dc5ca3a9e135a8bf00d136d053b53b09af34f4a40f95de"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/dto/CloseReason.java",
+      "sha256": "b31720424a892067080eabf084e87828e6e905fee9752c8916187aa8306a6c02"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/dto/OwnWanted.java",
+      "sha256": "39d30753774304079009323c58b92cfcd2163361837cb27ef58fd8f82c78514b"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/dto/PublicWanted.java",
+      "sha256": "91833bc2dd15299f571131896012188a9ca1db2b69e93e6f4edb1874cff13a17"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/dto/WantedForm.java",
+      "sha256": "ec63736e98fc4973555f69c9710445414e21320683f2060ebeedafa412925820"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/dto/WantedSearch.java",
+      "sha256": "a000ae30ed7d2b88236b809ab6dfef1c82b155f88d4b3fc38c432961f729b388"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/repository/WantedRepository.java",
+      "sha256": "8cf0826de3755257e7fb0f705bda27b4b4f9717da7d335d6a47be18a143f6f9d"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/wanted/service/WantedService.java",
+      "sha256": "c065af4fa78a41485f5b52e99fe8bf3e3e1d0530b378389b0696485bf8abd45f"
+    },
+    {
+      "path": "src/main/resources/application-mysql.yml",
+      "sha256": "56b04b8aad46bbe065e27916a4ca88c3dc24dd4b811ff4a3aea0414fca294656"
+    },
+    {
+      "path": "src/main/resources/application-preview.yml",
+      "sha256": "84de6292d4b1df062b331665d005d9b60da795a08010e0154af837fdb46fab57"
+    },
+    {
+      "path": "src/main/resources/application.yml",
+      "sha256": "19b1bb584cd7582c704bbf5535aca8c3d392a508b4a0872e0e850b983593676e"
+    },
+    {
+      "path": "src/main/resources/db/migration/V001__users_and_dictionaries.sql",
+      "sha256": "38e0178746288a2f836c83eea6cb1f65ffd5f9885157cda293c0b967657539cf"
+    },
+    {
+      "path": "src/main/resources/db/migration/V002__initial_categories.sql",
+      "sha256": "94177d19f46ef978b4c2f4511f3574f1b5a99b0104682321634c2601c2ebff9d"
+    },
+    {
+      "path": "src/main/resources/db/migration/V003__public_catalog_contract.sql",
+      "sha256": "2a51e1815b253162f27687984a2a37e8fe868bf2ee00a1d9eec5e1007fe959c4"
+    },
+    {
+      "path": "src/main/resources/db/migration/V004_1__account_recovery.sql",
+      "sha256": "c7ba39a8def31b92d4e98172a49bbebdc85389f9b8bbc4fec075a906127d1ddb"
+    },
+    {
+      "path": "src/main/resources/db/migration/V004__wanted_and_product_messages.sql",
+      "sha256": "1132ca823b708b4f8dcc19948a7897f047d3f4dd705c37b48ac9362ca643d61d"
+    },
+    {
+      "path": "src/main/resources/db/migration/V005_1__product_image_uploads.sql",
+      "sha256": "c7f7c9497de02ba9e6c9b1943df52e668be5a43d3dc99d0fbf9dc989975ede8f"
+    },
+    {
+      "path": "src/main/resources/db/migration/V005_2__product_gallery_and_owner_management.sql",
+      "sha256": "74e6f04794d9a2f88551ed07ca4953dba9a0cb6ff565af986adfbaea675a20ae"
+    },
+    {
+      "path": "src/main/resources/db/migration/V005__trade_foundation.sql",
+      "sha256": "0e15e4409ef3baac5e323859b94bb1a4f6a0e20a86b243bdd6f192fec93effe7"
+    },
+    {
+      "path": "src/main/resources/db/migration/V007__auditor_and_audit_columns.sql",
+      "sha256": "aa324ceb6cad5aeab8cf90864a2fa0e30a3019dec3cc4028a6ea688fd938e1cf"
+    },
+    {
+      "path": "src/main/resources/db/migration/V008__statistics_exclude.sql",
+      "sha256": "7c4ee78fa684c00208908c3ce0b09ec2729e730353590584b4af56f64159ae63"
+    },
+    {
+      "path": "src/main/resources/db/migration/V009__sold_at_for_statistics.sql",
+      "sha256": "51e13a76621cf40591285e6c38e13d8574baca05da0f31e7cfcbc2b8b33343d8"
+    },
+    {
+      "path": "src/main/resources/db/migration/V010__statistics_timestamp_precision.sql",
+      "sha256": "fc8d16c7fbf0db28ee2f3937cae0710742d60746e34d5e688a7b0e2a3bd78166"
+    },
+    {
+      "path": "src/main/resources/db/migration/V011__b_trade_moderation_audit.sql",
+      "sha256": "3f9030f8da0300403da35e6a082ea1cd0580b90b2918ef616bfc4706c93faaed"
+    },
+    {
+      "path": "src/main/resources/db/migration/V012__appointment_building.sql",
+      "sha256": "8bb58a92a378bbb4768d9320465e63ca6b63e284fef582de98dd0982004df8e8"
+    },
+    {
+      "path": "src/main/resources/db/migration/V013__product_building.sql",
+      "sha256": "fbd6c524d752e21d9816c30d785526d06b1ba57de9c53b4ae0fb77b3b7c8a025"
+    },
+    {
+      "path": "src/main/resources/db/migration/V014__product_reports.sql",
+      "sha256": "0cd400147b5a612d2ac95e83e4b47ec89e961da601cd46fb42e00902562d334c"
+    },
+    {
+      "path": "src/main/resources/db/migration/V015__report_categories.sql",
+      "sha256": "098049bf942aa6d5ab36be5e7e49fd40f42f76ffaf0c5d4c3cc85d558a330b52"
+    },
+    {
+      "path": "src/main/resources/db/migration/V016__message_reports.sql",
+      "sha256": "7dd87c28b5c5083669db119df62bda267b4c5030528494edc070c8c4f8e61889"
+    },
+    {
+      "path": "src/main/resources/db/migration/V017__announcement_dismissals.sql",
+      "sha256": "0645bd744ddd57572460c1ec8adc4d053d0e333e06f260ad2ef04c7636902d91"
+    },
+    {
+      "path": "src/main/resources/db/preview/data.sql",
+      "sha256": "660c4322e1b97a04597465899eafaa04b018e53c1980836894e4b831eced648f"
+    },
+    {
+      "path": "src/main/resources/db/preview/schema.sql",
+      "sha256": "c850682652a9c18a0fc7787c4d9ea9dbc7410cb4344ec2d7b989da1f89840ddb"
+    },
+    {
+      "path": "src/main/resources/static/css/app.css",
+      "sha256": "499d435075388c4cb19b67c1ed06d7cb18f35115d32f66f2e4027d25309a3928"
+    },
+    {
+      "path": "src/main/resources/static/css/product-camera.css",
+      "sha256": "a6958e553952d6f82e808c9ee8da1a6ae5f2e073cec2990db2253ff06acc6a70"
+    },
+    {
+      "path": "src/main/resources/static/css/trade.css",
+      "sha256": "cb920eb782bf8b10c12456a441e5131545594452d7ff49a2855ea2f1afeed15d"
+    },
+    {
+      "path": "src/main/resources/static/images/campus-hero.webp",
+      "sha256": "a2677a4fb8607046bc06a130ab60d5017bea8304316935b3fe6a9ac23a17d0bc"
+    },
+    {
+      "path": "src/main/resources/static/images/campus-products.webp",
+      "sha256": "fe0e421f4bf1ad984a086b7f4e7402a1b14c2a383d258ccf6261e8e61db1d773"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-bag.svg",
+      "sha256": "b803ca6393b5b5828fef07336c69ec9a4e4f2bef629bdcf0ae6df8479d4027f1"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-book.svg",
+      "sha256": "7117044bacd0810f766be568a6bdeb901e3b3cf37eda7a279bb57cac00c8bc48"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-earbuds.svg",
+      "sha256": "30ce7b47d7e212f513a1c7e435a5b83829f3565ed05ab64844abe5cf2a2ac123"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-keyboard.svg",
+      "sha256": "05683c456cdf541a9c2f5092561d4d8166247aed3952f05c46dac008e53c7150"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-lamp.svg",
+      "sha256": "071c31a1bb675ceed812cacbe7e4dbfe81a3e6f8e9e5488e7975a4c96806b09f"
+    },
+    {
+      "path": "src/main/resources/static/images/demo-racket.svg",
+      "sha256": "a86f69ed9a9514abba405b061bef43f09721848f1099c63b80ea5156e793b56b"
+    },
+    {
+      "path": "src/main/resources/static/images/no-permission.jpg",
+      "sha256": "de18a31284e771bedea5bd50dfb492ccb6fc937f1352b5615f6dbdc783dc625a"
+    },
+    {
+      "path": "src/main/resources/static/images/product-placeholder.svg",
+      "sha256": "f72349392b9c8fd338d809b9b03785a43a14d25f8d4b3746142a6935169a1c65"
+    },
+    {
+      "path": "src/main/resources/static/js/admin-statistics.js",
+      "sha256": "ab20dbcfefaaf9a8588291b3219fcf84ac9d4aa9de65bf348912fa29ca562a0e"
+    },
+    {
+      "path": "src/main/resources/static/js/app.js",
+      "sha256": "f6d54fbbc166e885d45eb46bd77efc1679c96435e09278dec8fee5dcfe7cb2a9"
+    },
+    {
+      "path": "src/main/resources/static/js/catalog.js",
+      "sha256": "e1587cf51c9a017314ee23b2c6f891b2b0c8a89f2c289c892bae8f49b7c0088b"
+    },
+    {
+      "path": "src/main/resources/static/js/product-camera.js",
+      "sha256": "a4eed1938246281a10cedbb0033bb51ccc6403c5ee7bf00b2140f1e469ec3d92"
+    },
+    {
+      "path": "src/main/resources/static/js/product-management.js",
+      "sha256": "ac5da743aecbab065af3f7e481d1aa5b9ced02e7678804f68224fbcbb32c9fd1"
+    },
+    {
+      "path": "src/main/resources/static/js/product-photo-selection.js",
+      "sha256": "73780defaa7090ece6861055ba43f5b43ca35efbd70bf26c7ecb3033d029e915"
+    },
+    {
+      "path": "src/main/resources/static/js/vendor/echarts-LICENSE.txt",
+      "sha256": "634293835b43a6dd2094fa39182a3d9a6b9ca43b7fdb9ac354e8037af2a3093a"
+    },
+    {
+      "path": "src/main/resources/static/js/vendor/echarts.min.js",
+      "sha256": "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0"
+    },
+    {
+      "path": "src/main/resources/templates/admin/announcement-form.html",
+      "sha256": "b7983fec23e58312fb0d0438836b82e66db073ce13d6d65000432f26fa6c078f"
+    },
+    {
+      "path": "src/main/resources/templates/admin/announcement-list.html",
+      "sha256": "aff88a8a97d9a44df194c118fe6d058da0a5a71885a2c89ab23c3729b1afe1aa"
+    },
+    {
+      "path": "src/main/resources/templates/admin/dictionary-list.html",
+      "sha256": "2af4cc0bc1d6d91af4ed1090ae0b5cccb1ecc5829df6a65718e536a80a5cdac7"
+    },
+    {
+      "path": "src/main/resources/templates/admin/message-detail.html",
+      "sha256": "297d95dc061f11d16515d42085ab99fecadb417b82b8d429f145dbb03deff636"
+    },
+    {
+      "path": "src/main/resources/templates/admin/report-list.html",
+      "sha256": "a171ff186ebe0d2bf6f7b9fee04d69408bad96f7cb8db8cc036e20c7c6500fc8"
+    },
+    {
+      "path": "src/main/resources/templates/admin/statistics.html",
+      "sha256": "71dcbb200817ac059f033cd899adc88d874ff56d15dbfc342576b64505640af1"
+    },
+    {
+      "path": "src/main/resources/templates/admin/user-list.html",
+      "sha256": "7bc955409f6917e2099960de20003611b956f0a2a337dc2262c4207366011b8b"
+    },
+    {
+      "path": "src/main/resources/templates/announcement/detail.html",
+      "sha256": "a35383914774f1dd0666897d2dfab527f982528fd3b03e899081b536341e8ca1"
+    },
+    {
+      "path": "src/main/resources/templates/announcement/list.html",
+      "sha256": "d96416aa8e896c853a9e59763d5ce5a89e0b3001b298aa7cfbf9582affb06203"
+    },
+    {
+      "path": "src/main/resources/templates/audit/product-detail.html",
+      "sha256": "2251e2406a67d0a877dfcdc2648adf9ae29b8ef3e4c41dd3441da63435ac9ae9"
+    },
+    {
+      "path": "src/main/resources/templates/audit/product-list.html",
+      "sha256": "a1726ca155715c2b43e473ca2cbe920f250a39cfe41bed63166bb63315f3633c"
+    },
+    {
+      "path": "src/main/resources/templates/auth/login.html",
+      "sha256": "d1a340a5d466f0227ac0df4b36084bf1c8641b7fe9b949db83b1de9b6ad5562c"
+    },
+    {
+      "path": "src/main/resources/templates/auth/recovery.html",
+      "sha256": "cfeae21e8cc745865faec86101dfb94f31dab1c95c38e0515781cd3e141af9a6"
+    },
+    {
+      "path": "src/main/resources/templates/auth/register.html",
+      "sha256": "66ef153b0dec5f0f1dfa47798c93ce5996e213673ebfb61074d08629926f476d"
+    },
+    {
+      "path": "src/main/resources/templates/error/status.html",
+      "sha256": "443069a725975d4260c1aa79801459d0f74b75833590ae5f93be22e8f92f40fe"
+    },
+    {
+      "path": "src/main/resources/templates/favorite/list.html",
+      "sha256": "ca6a8b7bdf098741e6881016e2370d51f25c66b1db4f60fa518bfc8767cc15ad"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/announcement-modal.html",
+      "sha256": "2f96da833225f3d47639e34fb76bd3e2d0c409e64e2f8ce0b0522355f4a3b9aa"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/contact-reminder.html",
+      "sha256": "304018bf6d65b09cc6f5e53d1e462393d0db9bd0ca25de06be8fe15f3d94786a"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/forms.html",
+      "sha256": "204b87796e93a9c5639512c92f592d0aea6092e660e7f0350e0dcf4a833eb63c"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/layout.html",
+      "sha256": "f79848f571663ff81a1311744078333b2a8e0fccf108e57237b79ce0d0332ba8"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/pagination.html",
+      "sha256": "b4aabf9c2dfcbd1a70df16afdab2f50b7c705c8a9ac47bca0abea68ce94e0187"
+    },
+    {
+      "path": "src/main/resources/templates/fragments/recovery-code.html",
+      "sha256": "4c35d77bc33402fd7654448683ca2035f443e0acfe1b7f68da1a6fda6820f2a5"
+    },
+    {
+      "path": "src/main/resources/templates/home.html",
+      "sha256": "f94bc45569492014fde7678e53abf96344e7d127626930466c7ffc153b8dca0a"
+    },
+    {
+      "path": "src/main/resources/templates/order/contact.html",
+      "sha256": "c4b5642d6d0ce848e8e69073de4df95413e5ac5545124ba1cdf5c6599f1fb481"
+    },
+    {
+      "path": "src/main/resources/templates/order/detail.html",
+      "sha256": "3fb1be538bee2c7d3629b299bec2a09e463da54e5c94eff77fa320f63ce28ab2"
+    },
+    {
+      "path": "src/main/resources/templates/order/mine.html",
+      "sha256": "7530ad5265a9f9d5b274142f120001caab03f342cca73359cdf5ae057728f790"
+    },
+    {
+      "path": "src/main/resources/templates/product/detail.html",
+      "sha256": "44378d3434dba9b8c8838d608d0b3bb1f6e77cf2bcfe5a568e3256e173a232ea"
+    },
+    {
+      "path": "src/main/resources/templates/product/form.html",
+      "sha256": "f410f4b14cda4639566655b3fea6cf91a3b359d60bae1719dbc66ed75c36e3e4"
+    },
+    {
+      "path": "src/main/resources/templates/product/mine.html",
+      "sha256": "22542ff66ca67b8e67a6e720e87674b98e341eeb770e537932f5f77e716bcff4"
+    },
+    {
+      "path": "src/main/resources/templates/report/form.html",
+      "sha256": "51471bddc226f5392cc0e414c7cd74adfc7d84fcb4f9d873cac4cbe0a2419073"
+    },
+    {
+      "path": "src/main/resources/templates/report/message-form.html",
+      "sha256": "3f958ac0e2014b808cc7d385b878b6f12c27844587e94397a545126081cee821"
+    },
+    {
+      "path": "src/main/resources/templates/review/mine.html",
+      "sha256": "d26344c64d7cf5c173a6bd69ca79ce589499814c13e6b51a72dce55fc1d76ac6"
+    },
+    {
+      "path": "src/main/resources/templates/review/received.html",
+      "sha256": "7bb4a7bff5718bb5b5ad60e067ee667a39531e427d4c693a50f32683cd02df6c"
+    },
+    {
+      "path": "src/main/resources/templates/review/seller.html",
+      "sha256": "cdbe949aa2ae848893c16ac3bf435c75aebc0afb16196f488af31d28a8131cc1"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/product.html",
+      "sha256": "eb09069a1469db8dd2bbf970eceb2f3446e9cbe6ed6fbed06eed7fbbe852aa2c"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/products.html",
+      "sha256": "6b2d1f01ac53f169676048390476e85ee9f0dc66d8dda0cd76b5cad03cccb335"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/review.html",
+      "sha256": "20d3d3cfb42967fcd17c1fc0f69a130f9c5d01503747b0699c4f6014cb3b6246"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/reviews.html",
+      "sha256": "b7aabcba5fe19ff1a60d4348cc087fe1f97aeea04ff7c9535b22368e8c15132f"
+    },
+    {
+      "path": "src/main/resources/templates/user/activity.html",
+      "sha256": "b03268587c7d8f628365553a69c28c4f7ac69014572ae247607405548e0f1cd7"
+    },
+    {
+      "path": "src/main/resources/templates/user/center.html",
+      "sha256": "cbd69bb3dba58caaeeeead7c7a7c08fbb259871cd98b0c235ef609ce56554910"
+    },
+    {
+      "path": "src/main/resources/templates/user/profile.html",
+      "sha256": "0028145ea57095c1a78264fd35905a5ae64821ae6c2b0856ce222d5d8f29baa5"
+    },
+    {
+      "path": "src/main/resources/templates/user/security.html",
+      "sha256": "30501bd3ece91cd8c48142a31468a71cf7dac04789febc63ba819fe35c2fa09b"
+    },
+    {
+      "path": "src/main/resources/templates/wanted/detail.html",
+      "sha256": "fbb56d97828df09b4cd2c032460afda5165dd626247469a5702633a5e6607aba"
+    },
+    {
+      "path": "src/main/resources/templates/wanted/form.html",
+      "sha256": "1e0ec7c3adf43a3f418646f1b5f36070f8af26faa107f2ae847f4d64c23ed4f0"
+    },
+    {
+      "path": "src/main/resources/templates/wanted/list.html",
+      "sha256": "c86097028b4f5a401bb6adc408926fac4558e9c88a065c0eb4382ea83fce35f6"
+    },
+    {
+      "path": "src/main/resources/templates/wanted/mine.html",
+      "sha256": "f14be66f989af15cc10a26f81b9c676ee2d14f49cecb596a857b6f6582252924"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AccountRecoveryIntegrationTest.java",
+      "sha256": "17a76bfe7496e67e574667a60225cd3f2a26099d5ca6b64b465d685e100cc4db"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AdminAnnouncementIntegrationTest.java",
+      "sha256": "26c407a00cf620313182003631fcaab6804fffeb0f664ae1ce4e49b7abc5afb0"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AdminDictionaryIntegrationTest.java",
+      "sha256": "88a424823621bae4a9b8638b863b586292882f058625256e619176d9cc294d29"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AppointmentBuildingMigrationMySqlTest.java",
+      "sha256": "d426870192ddad9081db2168a41fe766865ab4af1c1c4e2784835cb4ed44bbe4"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AuditAdminIntegrationTest.java",
+      "sha256": "7abafd81960dbd4ca4b86fad3e522b043e561ac83e964b4e674cbd4a15e81797"
+    },
+    {
+      "path": "src/test/java/com/campus/market/B2LocalIntegrationTest.java",
+      "sha256": "9b55acca6ef7ddcd48d36d9cba8517d8090976c5d2d5ebcd8f7206e177de5ffd"
+    },
+    {
+      "path": "src/test/java/com/campus/market/CIntegrationMySqlTest.java",
+      "sha256": "2f32af5ff9452aebe009bb0186c75c1eb16212b7f993a3e8565f4d8c0cb43904"
+    },
+    {
+      "path": "src/test/java/com/campus/market/CIntegrationTest.java",
+      "sha256": "deca1e1cbd4092bd2b23a50101b7b2bab7b68f5f08875efc6243c39be1449790"
+    },
+    {
+      "path": "src/test/java/com/campus/market/CommonWebIntegrationTest.java",
+      "sha256": "a79611d7a8b3a07be397aa738f93c49e3f89bc1084c592d150c249304d7e91bc"
+    },
+    {
+      "path": "src/test/java/com/campus/market/DatabaseRestartEvidence.java",
+      "sha256": "017d481ec9ec8ac0913750ad062c8984719c3936ac99e63f3d2078d41e88367b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/DatabaseRestartEvidenceTest.java",
+      "sha256": "db4ff0a56aad14b20434c7cd8076c9d5bc195e3077abb973e82cc523a84b609c"
+    },
+    {
+      "path": "src/test/java/com/campus/market/FavoriteWantedIntegrationTest.java",
+      "sha256": "ba35bd8d80123180d3bfc4f85d199ae2597308587f7014f2ecab5c906427f895"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ForceOffIntegrationTest.java",
+      "sha256": "d4a1335b53dbeb5515f3ab3014321dcf8a4edd6ec76b41a98dec1582980b5936"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ForceOffRevocationTest.java",
+      "sha256": "2bfb433bd9494188105318028c647859fe56bb77697a0e06901342d5322481fd"
+    },
+    {
+      "path": "src/test/java/com/campus/market/MessageReportVisibilityTest.java",
+      "sha256": "0572f644007903816bb1cb36dfa47685fc350a9669c4a2ea2c716c9395790b7a"
+    },
+    {
+      "path": "src/test/java/com/campus/market/MigrationIndexOrderTest.java",
+      "sha256": "3a70e6aaf99a1499ddb5eae5fb92677d4a72fe7a51672ece5e32ca27435e679f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/MultiAccountIntegrationTest.java",
+      "sha256": "bd1c6c890ed6b8b0cf83921d105ba1a9b88ec8aa6bb88aa7681b1229851197a9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/NativeOwnedProcessProbe.java",
+      "sha256": "399b37f9e90d2787f1326ee62bf2df90b266843a4457070d6c426689354e404b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OrderWebIntegrationTest.java",
+      "sha256": "8eca3fc86ea1fe922b16d2614d217de7551e003e38f20964afd9cfce3a86464e"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OrderWorkflowIntegrationTest.java",
+      "sha256": "91a422b1cceb946c86ef302801afa1272f28561cea03bdb8cb47dc34d0377279"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OrderWorkflowMySqlIntegrationTest.java",
+      "sha256": "99d4334dccdad990e3fdeb047e6ae8aa87cc78da201ea5a4ea24d2c8ed0f809d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessFixture.java",
+      "sha256": "4e983564f04a4399b5b4579411a47233f43162ab40803dbdd1ba0a63d9f1133d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessTree.java",
+      "sha256": "2a393093ee2900c3b83f2101238611fc229f2f3ca4401bf54ee53e24190219c1"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessTreeTest.java",
+      "sha256": "da344bb921c0caeff3e79555a86db9e6745e038cb4efbe378c3bbcde49b60ea9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedRuntimeDirectory.java",
+      "sha256": "2938ea632c070fdf963a6b4f3309d82d3be9121f7f93d26d04702193cb6ffb92"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedRuntimeDirectoryTest.java",
+      "sha256": "c9658af18391a8878c6306cc95076670331ce46885327347f7bfd051abc40d99"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PageContractTest.java",
+      "sha256": "e6693177e37aa3dd627cdaaf7aebaaaafc0b6aec9ba1760cd8224e032b249676"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PerformanceDatabaseGuard.java",
+      "sha256": "d8fcb9157eb15dbc1f594b0e9ab66497328055d0da9f0bdc98f47343de476b4b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PerformanceDatabaseGuardTest.java",
+      "sha256": "c6337345bc1943e179f9c0493cce1089c50166b3e19a2fc0f1bc8cd61b97cf37"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateDatabasePathsTest.java",
+      "sha256": "a8315ae625669cf4b8452e636cb813acb9b63938c770aa0b59e75cde597e49b4"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlInstance.java",
+      "sha256": "9b949705263eaaad7670894ce49c5111dbe7ef39c37d9e644e441a937c065660"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlPaths.java",
+      "sha256": "c80ef6eccc223c659b08e0394dccd0f4f6a30c6005ad53b650576ef356c16d8b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductBuildingIntegrationTest.java",
+      "sha256": "3cb53c79b589f02acc703cd3c14145bf413a7de72d711d48b60ae3bb42e3fefd"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductBuildingMySqlIntegrationTest.java",
+      "sha256": "30133ffcc767846454dd8daa2966002288fef7f017b80bfd6f09b3c0b97643a6"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductGalleryIntegrationTest.java",
+      "sha256": "0b99001a9c736de0c065e98e4f2087bf3875401f6afaf5d0a4451112ca5ea141"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductGalleryMySqlIntegrationTest.java",
+      "sha256": "8045c04235327e5aafe968a7344f0836f9d61ff3ceaf1dd8093c3b09efda15c7"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductImageIntegrationTest.java",
+      "sha256": "2c916d32f0fe810b74c1f2f0f16af6b3ededaf85df4018a4423d3e8492da848b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductJpegOrientationTest.java",
+      "sha256": "0a58af2a4fffb55ff63b3cf5bbb8c0c3992eda16395dadeba27338206a1b40a0"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductPublishingIntegrationTest.java",
+      "sha256": "f3dab42c0d9d2c4bcb33c976d4d011da4a2cb74cbae218bd6def9c91b7eb97c9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PublicCatalogIntegrationTest.java",
+      "sha256": "11d26756533eebf08e60d9ef06213ebce20938e9cf51a161e9ebcecb95c460f4"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReceivedReviewMySqlIntegrationTest.java",
+      "sha256": "d6a946830b38679ac0d7b951682cdb409641fe5eac9ee57ea769fc2704d98564"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReceivedReviewWebIntegrationTest.java",
+      "sha256": "5976f4f9c31aa09300b5e0837552f5f424585b1bd04a0fc88305995647f1d7be"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReportEntryIntegrationTest.java",
+      "sha256": "541cd8f8561b22ffeb338244cc1a87b85df8a471a2730622751c09e72924e47f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReportIntegrationTest.java",
+      "sha256": "6bf1cf5c7bcb54204412b2189241a6196c663586492e3c91050d1642f9cc69eb"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java",
+      "sha256": "799502a56e9f54e6f52b3d020fe535be629db599b3ce2aadf34c616e5330b7ca"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java",
+      "sha256": "1e17625edc97976f462913d5284a558a8bf7e6254f6385d957531a29ad612759"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewRegressionTest.java",
+      "sha256": "9ad65dd79843b08f23174a7d25381ed912c47e3b051331cf977ed7e013c1d882"
+    },
+    {
+      "path": "src/test/java/com/campus/market/StaticAssetPerformanceIntegrationTest.java",
+      "sha256": "e5d60fc98e17ffc070c95fb2abab7470b6bfaae37c6dce3e02d490ea338f53ee"
+    },
+    {
+      "path": "src/test/java/com/campus/market/StatisticsChartIntegrationTest.java",
+      "sha256": "d97dd648e413e62ad37e764f76e79c3134e226fde7544fc7f8a121ad32e4c73f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TeamDownloadAuthorizationIntegrationTest.java",
+      "sha256": "d6f027075632f52c747327a5ebf10c0a81b7cbd027a10e77ef9af937e44b56a8"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeAccountWaitMySqlIntegrationTest.java",
+      "sha256": "3d11be19e754d61fae630814877711fa8b0daf22502d9dc8347f0febace1343b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeCompletionFeaturesIntegrationTest.java",
+      "sha256": "89d4b2f4cd0a004205b26ad219991a1c8cd7ae406a81c0ddd9c1bc860031c55f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeCompletionFeaturesMySqlIntegrationTest.java",
+      "sha256": "a8f44802506967a899b709aadd8238814c1749ebb79975d951ff8de7e572a44d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java",
+      "sha256": "796715aa37aabbf99f7de88106b9c3fcfbf47c972bbe8f997a44008a7095be17"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeEntryIntegrationTest.java",
+      "sha256": "c85a8c06451f1a83bb699ca55e4d42aa6467fd24a7d8d09bea973d9db914cbf8"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpAcceptance.java",
+      "sha256": "0d5db7d7a4c6e7ede7b00adbb8485de11e91aac65022ae490bc56ddb1ce51270"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpConnectionSettings.java",
+      "sha256": "4f71e451049e078c39ea37ad90274d179dbb1a5520f65c91000b9d485227db69"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpConnectionSettingsTest.java",
+      "sha256": "e5324fab45d80e4bdb2977893e96cf10ab99f105aea7fa7f0e5be4143e7e9c4e"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpDatabaseGuard.java",
+      "sha256": "c622a87f15432302c2c466f65ecbe16cb6a68461ef4535afb91c802de097a1a0"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpDatabaseGuardTest.java",
+      "sha256": "2ffdc3f1e1711dff5cc9ab7d55f6c468c73ab647601314169722dc468f1aa14b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpLifecycleMySqlTest.java",
+      "sha256": "dd922f9fd651fed0887842462b822cf6dc25d577938b46a4bb5c91eb5d3c211a"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeLayoutMySqlTest.java",
+      "sha256": "d67a91d3ef24a0e956ffa8ebc7f855406df335f28ae45342d74d1c8703596ea8"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeModerationEntryMySqlIntegrationTest.java",
+      "sha256": "c4bd862b3f4c6e2df9ce673ef12a7041560cfd88f80c87814bbbe03db6f28072"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeModerationEntryWebIntegrationTest.java",
+      "sha256": "63dad3229ae8eadaf865dae5f5ccfc25e6773c0007e92bbe3e8a5891172b5240"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradePerformanceMySqlTest.java",
+      "sha256": "88571aa4654e164a519c5a43cfb2601ab1914b19b3df2dba7b7b76791f0581ad"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeStateServiceIntegrationTest.java",
+      "sha256": "2edb3a6bdd007589e288b2075a687e950aba20a89a6ece2938a40f426d17e44b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeStateServiceMySqlIntegrationTest.java",
+      "sha256": "4216246872869377870e68358fbef1383a8e1fc977411a0bef9a4367deac27d3"
+    },
+    {
+      "path": "src/test/java/com/campus/market/UserAccountIntegrationTest.java",
+      "sha256": "88b6ced37d347e7f3686de798a093fff16a0e01173326603b2071555d527f42a"
+    },
+    {
+      "path": "src/test/resources/application.properties",
+      "sha256": "0dc41968ccc025a7b272e1e370530d74b79148da1a2b49a0924a1fffe497771b"
+    },
+    {
+      "path": "src/test/resources/db/catalog-smoke.sql",
+      "sha256": "8090e259eee0a023923fb4c46fc3f759bc973f610db000f3c2c058c045a254f9"
+    },
+    {
+      "path": "src/test/resources/db/collections-smoke.sql",
+      "sha256": "6764cee14cd4515ad7da6e8c129f844a7e304f34435d39cace4e5d27cd07767c"
+    },
+    {
+      "path": "src/test/resources/templates/test/member-orders.html",
+      "sha256": "561e584e82bdaf4e4cc864f3133776e677dc3f458f937635eebdd78f1273f58a"
+    }
+  ],
+  "fingerprint": "a8e3aa852e6475b430903a468408afc0ddc4bf4dacea9f17028203cc83e87d3a"
+}

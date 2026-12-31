@@ -7,7 +7,7 @@
     <p th:if="${seller.summary.count > 0}">公开评价<span th:text="${seller.summary.count}"></span>条，平均<span th:text="${seller.summary.averageScore}"></span>分</p>
     <p class="intro">仅展示符合公开条件的已完成交易评价。</p></div></div>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>这一页暂无公开评价</h2>
-    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
+    <a th:if="${result.page > 1}" class="text-link" th:href="@{${navigation.first}}">返回第一页</a></div>
   <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
     <div class="wanted-card-top"><strong th:text="${item.score + '分'}"></strong><span th:text="${item.authorNickname}"></span>
       <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm')}"></time></div>

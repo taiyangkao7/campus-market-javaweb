@@ -51,7 +51,7 @@
         <input id="product-image-cover" type="hidden" name="cover" value="">
         <div id="product-image-list" class="product-image-list" aria-label="已选商品照片"></div>
         <noscript><p>完整的追加、逐张确认移除和封面设置需要启用JavaScript。未启用时，选中的文件将追加在已有照片之后。</p>
-          <div th:each="path : ${imagePreviews}"><img th:src="${path}" alt="原有商品图片" width="160" height="120"></div></noscript>
+          <div th:each="path : ${imagePreviews}"><img th:src="@{${path}}" alt="原有商品图片" width="160" height="120"></div></noscript>
         <p th:replace="~{fragments/forms :: fieldError('file')}"></p>
         <p th:replace="~{fragments/forms :: fieldError('imagePath')}"></p>
         <p th:replace="~{fragments/forms :: fieldError('imagePaths')}"></p>

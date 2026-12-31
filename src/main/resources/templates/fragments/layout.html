@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="campus-base-path" th:content="@{/}">
   <meta name="csrf-token" th:if="${_csrf != null}" th:content="${_csrf.token}">
   <meta name="csrf-header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
   <title th:text="${title} + ' · 校园集市'">校园集市</title>
@@ -44,13 +45,14 @@
         <a th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}" th:href="@{/admin/announcement/list}">公告管理</a>
         <a th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}" th:href="@{/admin/user/list}">用户管理</a>
         <a th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}" th:href="@{/admin/category/list}">分类与区域</a>
-        <a th:if="${canDownloadSource == true}" href="/team-downloads/" class="team-download-nav">源码下载</a>
+        <a th:if="${canDownloadSource == true}" th:href="@{/team-downloads/}" class="team-download-nav">源码下载</a>
       </nav>
       <div class="account-nav">
         <a class="utility-link favorite-link" th:href="@{/user/favorites}"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg><span>我的收藏</span></a>
         <a class="utility-link publish-button" th:href="@{/product/new}"><svg class="icon" aria-hidden="true"><use href="#icon-edit"/></svg><span>发布闲置</span></a>
         <a th:if="${currentUser == null}" class="button button-small login-button" th:href="@{/login}"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg><span>登录 / 注册</span></a>
         <a th:if="${currentUser != null}" class="account-link" th:href="@{/user/center}" th:title="${currentUser.nickname}"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg><span th:text="${currentUser.nickname}">个人中心</span></a>
+        <a th:if="${currentUser != null}" class="utility-link multi-account-link" th:href="${multiAccountLoginUrl}" target="_blank" rel="noopener">另一个账号登录</a>
         <form th:if="${currentUser != null}" th:action="@{/auth/logout}" method="post" class="header-logout"><button type="submit" class="logout-link">退出</button></form>
       </div>
     </div>
@@ -60,6 +62,6 @@
     <div th:if="${successMessage != null}" class="container notice" role="status" th:text="${successMessage}"></div>
     <th:block th:replace="${content}"></th:block>
   </main>
-  <footer class="site-footer"><div class="container footer-inner"><a class="footer-brand" th:href="@{/}">校园集市</a><span>让闲置物品在校园里继续发挥价值</span><a th:if="${canDownloadSource == true}" href="/team-downloads/">组内源码下载</a><span class="footer-note">好物循环 · 温暖校园</span></div></footer>
+  <footer class="site-footer"><div class="container footer-inner"><a class="footer-brand" th:href="@{/}">校园集市</a><span>让闲置物品在校园里继续发挥价值</span><a th:if="${canDownloadSource == true}" th:href="@{/team-downloads/}">组内源码下载</a><span class="footer-note">好物循环 · 温暖校园</span></div></footer>
 </body>
 </html>

@@ -31,5 +31,14 @@
     </ol>
   </article>
   <footer>仅限三个已登录的组内管理员访问 · <a href="/team-downloads/latest.json">查看版本信息</a></footer>
-</main></body>
+</main>
+<script>
+  const accountPath = location.pathname.match(/^\/w\/[a-f0-9]{32}(?=\/)/)?.[0];
+  if (accountPath) {
+    document.querySelectorAll('a[href^="/"]').forEach(link => {
+      link.setAttribute('href', accountPath + link.getAttribute('href'));
+    });
+  }
+</script>
+</body>
 </html>

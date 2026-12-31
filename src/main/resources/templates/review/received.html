@@ -9,7 +9,7 @@
   <p><a class="text-link" th:href="@{/seller/{id}/reviews(id=${sellerId})}">查看我的公开评价</a></p>
   <p>共收到<span th:text="${result.total}"></span>条交易评价</p>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>还没有收到评价</h2><p>买家完成交易并提交评价后，会显示在这里。</p>
-    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a></div>
+    <a class="text-link" th:if="${result.page > 1}" th:href="@{${navigation.first}}">返回第一页</a></div>
   <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
     <h2><a th:href="@{/order/{id}(id=${item.orderId})}" th:text="${item.titleSnapshot}"></a></h2>
     <p>评价者：<span th:text="${item.authorNickname}"></span>；评分：<span th:text="${item.score}"></span>分</p>

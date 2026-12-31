@@ -11,7 +11,7 @@
   </div>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}">
     <h2>还没有发布商品</h2><p>整理一件闲置，让它在校园里继续发挥价值。</p>
-    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
+    <a class="text-link" th:if="${result.page > 1}" th:href="@{${navigation.first}}">返回第一页</a>
   </div>
   <div class="my-wanted-list">
     <article class="my-wanted-card" th:each="item : ${result.items}">
@@ -20,7 +20,7 @@
         <span class="wanted-badge" th:text="${item.tradeStatus.label()}"></span>
         <span class="budget" th:text="'¥' + ${item.price}"></span>
       </div>
-      <div class="product-image"><img th:src="${item.imageUrl}" th:alt="${item.title}" width="160" height="120" style="display:block;width:160px;height:120px;max-width:100%;object-fit:cover;border-radius:10px" data-image-fallback></div>
+      <div class="product-image"><img th:src="@{${item.imageUrl}}" th:alt="${item.title}" width="160" height="120" style="display:block;width:160px;height:120px;max-width:100%;object-fit:cover;border-radius:10px" data-image-fallback></div>
       <h2 th:text="${item.title}"></h2>
       <div class="wanted-meta">
         <span th:text="${item.categoryName} + ' · ' + ${item.areaName}"></span><span th:if="${item.building != null}" th:text="${item.building + '栋'}"></span>

@@ -25,7 +25,7 @@
   </form>
   <p>符合条件：<span th:text="${result.total}"></span>件商品</p>
   <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的商品</h2>
-    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
+    <a th:if="${result.page > 1}" class="text-link" th:href="@{${navigation.first}}">返回第一页</a></div>
   <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
     <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.tradeStatus.label()}"></span><span th:text="${item.auditStatus.label()}"></span></div>
     <h2 th:text="${item.title}"></h2><p>商品编号：<span th:text="${item.productId}"></span>；价格：¥<span th:text="${#numbers.formatDecimal(item.price,1,2)}"></span></p>

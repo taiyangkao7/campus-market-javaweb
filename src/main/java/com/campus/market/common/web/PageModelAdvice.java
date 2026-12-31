@@ -31,6 +31,7 @@ public class PageModelAdvice {
             return; // JSON and gateway authorization responses do not render navigation.
         }
         model.addAttribute("currentUser", request.getAttribute("currentUser"));
+        model.addAttribute("multiAccountLoginUrl", request.getAttribute("multiAccountLoginUrl"));
         model.addAttribute("previewMode", environment.acceptsProfiles(Profiles.of("preview")));
         model.addAttribute("teamDownloadsEnabled", environment.getProperty("app.team-downloads.enabled", Boolean.class, false));
         model.addAttribute("canDownloadSource", downloads.allows((SessionUser) request.getAttribute("currentUser")));
