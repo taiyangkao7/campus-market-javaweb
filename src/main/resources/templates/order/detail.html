@@ -14,7 +14,7 @@
     <p th:if="${order.completedAt != null}">完成时间：<time th:text="${#temporals.format(order.completedAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
     <p class="intro">标题和价格为申请购买时的交易快照。交易采用线下交接，平台不收取线上款项。</p>
     <p th:if="${order.meetingTime != null}">当前有效预约：<span th:text="${order.meetingAreaName}"></span><span th:if="${order.meetingBuilding != null}" th:text="${order.meetingBuilding + '栋'}"></span>，
-      <time th:text="${#temporals.format(order.meetingTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+      <time th:datetime="${order.meetingTime}" th:text="${#temporals.format(order.meetingTime,'yyyy年MM月dd日 HH:mm')}"></time>（北京时间）</p>
   </article>
   <article class="my-wanted-card" th:if="${order.status.name() == 'PENDING_CONFIRMATION'}">
     <h2>等待卖家确认</h2>
@@ -51,14 +51,22 @@
       <label for="appointment-building">交接楼栋</label>
       <select id="appointment-building" name="building" required><option value="">请选择楼栋</option>
         <option th:each="building : ${#numbers.sequence(1,15)}" th:value="${building}" th:text="${building + '栋'}" th:selected="${appointmentBuilding == building}"></option></select>
-      <label for="appointment-time">交接时间</label><input id="appointment-time" type="datetime-local" name="meetingTime" step="1" required>
+      <fieldset class="appointment-date">
+        <legend>交接日期</legend>
+        <div class="appointment-date-fields">
+          <label><input type="number" name="meetingYear" min="1" max="9999" inputmode="numeric" required><span>年</span></label>
+          <label><input type="number" name="meetingMonth" min="1" max="12" inputmode="numeric" required><span>月</span></label>
+          <label><input type="number" name="meetingDay" min="1" max="31" inputmode="numeric" required><span>日</span></label>
+        </div>
+      </fieldset>
+      <label for="appointment-time">交接时刻</label><input id="appointment-time" type="time" name="meetingClock" required>
       <label for="appointment-reason">预约说明</label><input id="appointment-reason" name="reason" maxlength="300" required>
       <button class="button button-outline" type="submit">提交预约，等待对方确认</button>
     </form>
     <div th:if="${change != null}">
       <h3 th:text="${change.kind == 'CANCELLATION' ? '待确认的取消申请' : '待确认的交接预约'}"></h3><p th:text="${change.reason}"></p>
       <p th:if="${change.kind == 'APPOINTMENT'}"><span th:text="${change.proposedAreaName}"></span><span th:if="${change.proposedBuilding != null}" th:text="${change.proposedBuilding + '栋'}"></span>，
-        <time th:text="${#temporals.format(change.proposedTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+        <time th:datetime="${change.proposedTime}" th:text="${#temporals.format(change.proposedTime,'yyyy年MM月dd日 HH:mm')}"></time>（北京时间）</p>
       <p th:if="${change.requestedByMe}">你已提出申请，正在等待另一方确认。</p>
       <div class="inline-actions" th:if="${!change.requestedByMe}">
         <form method="post" th:action="@{/order-changes/{id}/accept(id=${change.requestId})}" class="trade-form"><button class="button button-outline" type="submit" th:text="${change.kind == 'CANCELLATION' ? '同意取消' : '同意预约'}"></button></form>

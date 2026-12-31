@@ -25,6 +25,7 @@ import com.campus.market.module.product.repository.ProductRepository;
 import com.campus.market.module.product.service.ProductService;
 import com.campus.market.module.product.image.*;
 import com.campus.market.module.trade.service.TradeStateService;
+import com.campus.market.module.user.service.OwnProfileService;
 
 @Controller
 public class ProductController {
@@ -34,10 +35,13 @@ public class ProductController {
     private final ErrorResponder errors;
     private final ProductImageService images;
     private final TradeStateService states;
+    private final OwnProfileService profiles;
     public ProductController(ProductService products,SessionManager sessions,
-            DictionaryService dictionaries,ErrorResponder errors,ProductImageService images,TradeStateService states) {
+            DictionaryService dictionaries,ErrorResponder errors,ProductImageService images,TradeStateService states,
+            OwnProfileService profiles) {
         this.products=products; this.sessions=sessions;
         this.dictionaries=dictionaries; this.errors=errors; this.images=images; this.states=states;
+        this.profiles=profiles;
     }
     @InitBinder("productForm")
     void fields(WebDataBinder binder) {
@@ -182,6 +186,7 @@ public class ProductController {
         model.addAttribute("activeNav","center"); model.addAttribute("editing",id!=null);
         model.addAttribute("formAction",id==null?"/product/create":"/product/"+id+"/update");
         model.addAttribute("dictionaries",dictionaries.available());
+        model.addAttribute("showContactReminder",id==null && profiles.needsContact(actor));
         var paths=new ArrayList<>(form.getImagePaths());
         if(form.getImagePath()!=null) paths.add(form.getImagePath());
         model.addAttribute("imagePreviews",images.previews(actor,paths,id));

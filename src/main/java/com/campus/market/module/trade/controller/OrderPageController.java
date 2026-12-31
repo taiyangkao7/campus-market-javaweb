@@ -13,7 +13,6 @@ import com.campus.market.module.catalog.service.DictionaryService;
 import com.campus.market.common.api.ErrorCode;
 import com.campus.market.common.exception.BusinessException;
 import java.time.*;
-import java.time.format.DateTimeParseException;
 
 @Controller
 public class OrderPageController {
@@ -79,18 +78,34 @@ public class OrderPageController {
     }
     @PostMapping(value="/order/{id}/appointment",consumes=MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public String appointment(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
-        OrderApiController.fields(request,"_csrf","reason","areaId","building","meetingTime");
+        OrderApiController.fields(request,"_csrf","reason","areaId","building","meetingTime",
+                "meetingYear","meetingMonth","meetingDay","meetingClock");
         Long area;Integer building;OffsetDateTime time;
         try {
             area=Long.valueOf(request.getParameter("areaId"));
             building=Integer.valueOf(request.getParameter("building"));
-            time=LocalDateTime.parse(request.getParameter("meetingTime")).atOffset(ZoneOffset.ofHours(8));
-        } catch(NumberFormatException | DateTimeParseException | NullPointerException failure) {
+            time=appointmentTime(request).atOffset(ZoneOffset.ofHours(8));
+        } catch(NumberFormatException | DateTimeException | NullPointerException failure) {
             throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
         }
         states.requestAppointment(sessions.require(request),id,area,building,time,request.getParameter("reason"));
         redirect.addFlashAttribute("successMessage","预约申请已提交，对方同意后才生效");
         return "redirect:/order/"+id;
+    }
+    private static LocalDateTime appointmentTime(HttpServletRequest request) {
+        String legacy=request.getParameter("meetingTime");
+        String year=request.getParameter("meetingYear");
+        String month=request.getParameter("meetingMonth");
+        String day=request.getParameter("meetingDay");
+        String clock=request.getParameter("meetingClock");
+        if (legacy!=null) {
+            if (year!=null || month!=null || day!=null || clock!=null) {
+                throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
+            }
+            return LocalDateTime.parse(legacy);
+        }
+        return LocalDate.of(Integer.parseInt(year),Integer.parseInt(month),Integer.parseInt(day))
+                .atTime(LocalTime.parse(clock));
     }
     @GetMapping("/order/{id}/contact")
     public String contact(@PathVariable long id,HttpServletRequest request,Model model) {

@@ -24,6 +24,11 @@ public class OwnProfileService {
         return users.enabledProfile(actor.id()).orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_REQUIRED));
     }
 
+    public boolean needsContact(SessionUser actor) {
+        String contact = view(actor).contact();
+        return contact == null || contact.isBlank();
+    }
+
     @Transactional
     public OwnProfile update(SessionUser actor, @Valid ProfileForm form) {
         view(actor);

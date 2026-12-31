@@ -11,7 +11,7 @@
     <p class="intro">如实描述物品，提交后等待管理员审核。</p>
     <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
     <p class="notice" th:if="${#lists.isEmpty(dictionaries.categories) or #lists.isEmpty(dictionaries.areas)}">暂无可用分类或校园区域，请联系管理员维护后再发布。</p>
-    <form th:action="@{${formAction}}" method="post" enctype="multipart/form-data" class="account-form wanted-form">
+    <form id="product-save-form" th:action="@{${formAction}}" method="post" enctype="multipart/form-data" class="account-form wanted-form">
       <div class="form-field"><label for="product-title">商品标题 *</label>
         <input id="product-title" name="title" maxlength="120" required placeholder="例如：高等数学第八版教材" th:value="${productForm.title}">
         <p th:replace="~{fragments/forms :: fieldError('title')}"></p></div>
@@ -67,6 +67,7 @@
         <a class="button button-outline" th:href="@{/user/products}">取消</a>
       </div>
     </form>
+    <th:block th:replace="~{fragments/contact-reminder :: dialog('product-save-form')}"></th:block>
     <dialog id="product-camera-dialog" class="product-camera-dialog" aria-labelledby="product-camera-title" aria-describedby="product-camera-dialog-status">
       <h2 id="product-camera-title">拍摄商品照片</h2>
       <video id="product-camera-video" autoplay playsinline muted aria-label="相机实时预览"></video>

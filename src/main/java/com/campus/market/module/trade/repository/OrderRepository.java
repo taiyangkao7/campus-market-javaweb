@@ -132,10 +132,14 @@ public class OrderRepository {
             (rs,n)->new PendingChange(rs.getLong("id"),rs.getString("kind"),rs.getString("status"),
                 rs.getString("reason"),rs.getLong("requester_id")==actor,rs.getString("proposed_area_name"),rs.getObject("proposed_building",Integer.class),time(rs,"proposed_time")),orderId).stream().findFirst().orElse(null);
     }
-    public List<ActionLog> logs(long orderId) {
-        return jdbc.query("SELECT * FROM order_action_logs WHERE order_id=? ORDER BY id",
-            (rs,n)->new ActionLog(rs.getLong("id"),rs.getString("action"),label(rs.getString("action")),
-                rs.getString("from_status"),rs.getString("to_status"),rs.getString("reason"),time(rs,"created_at")),orderId);
+    public List<ActionLog> logs(Order order) {
+        return jdbc.query("SELECT * FROM order_action_logs WHERE order_id=? ORDER BY id", (rs,n)->{
+            String action=rs.getString("action");
+            long actor=rs.getLong("actor_id");
+            String party=actor==order.buyerId()?"买家":actor==order.sellerId()?"卖家":"交易方";
+            return new ActionLog(rs.getLong("id"),action,label(action,party),
+                rs.getString("from_status"),rs.getString("to_status"),rs.getString("reason"),time(rs,"created_at"));
+        },order.id());
     }
     private static OwnOrder own(ResultSet rs,long actor) throws SQLException {
         return new OwnOrder(rs.getLong("id"),rs.getLong("product_id"),rs.getString("title_snapshot"),
@@ -148,7 +152,7 @@ public class OrderRepository {
         var time=rs.getObject(name,LocalDateTime.class);
         return time==null?null:time.atOffset(ZoneOffset.ofHours(8));
     }
-    private static String label(String action) {
+    private static String label(String action,String party) {
         return switch(action) {
             case "REQUEST_ORDER" -> "买家申请购买";
             case "ACCEPT_ORDER" -> "卖家接受申请";
@@ -159,9 +163,9 @@ public class OrderRepository {
             case "REJECT_CANCELLATION" -> "另一方拒绝取消";
             case "COMPLETE_ORDER" -> "买家确认交易完成";
             case "ADMIN_CLOSE_ORDER" -> "管理员强制下架并关闭订单";
-            case "REQUEST_APPOINTMENT" -> "提出交接预约";
-            case "ACCEPT_APPOINTMENT" -> "另一方同意预约";
-            case "REJECT_APPOINTMENT" -> "另一方拒绝预约";
+            case "REQUEST_APPOINTMENT" -> party+"提出交接预约";
+            case "ACCEPT_APPOINTMENT" -> party+"同意预约";
+            case "REJECT_APPOINTMENT" -> party+"拒绝预约";
             case "CREATE_REVIEW" -> "买家提交评价";
             default -> "订单状态变更";
         };

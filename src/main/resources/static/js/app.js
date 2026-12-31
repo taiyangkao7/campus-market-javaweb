@@ -28,3 +28,26 @@ window.Campus = Object.freeze({
     return result.data;
   }
 });
+
+const contactReminder = document.querySelector('[data-contact-reminder]');
+const tradeForm = contactReminder && document.getElementById(contactReminder.dataset.formId);
+if (tradeForm && typeof contactReminder.showModal === 'function') {
+  let continueSubmission = false;
+  let submitter;
+  tradeForm.addEventListener('submit', event => {
+    if (continueSubmission || event.defaultPrevented) return;
+    event.preventDefault();
+    submitter = event.submitter;
+    if (!contactReminder.open) contactReminder.showModal();
+  });
+  contactReminder.querySelector('[data-contact-close]').addEventListener('click', () => contactReminder.close());
+  contactReminder.querySelector('[data-contact-continue]').addEventListener('click', () => {
+    contactReminder.close();
+    continueSubmission = true;
+    try {
+      tradeForm.requestSubmit(submitter || undefined);
+    } finally {
+      continueSubmission = false;
+    }
+  });
+}

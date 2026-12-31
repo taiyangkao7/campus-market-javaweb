@@ -1,0 +1,15 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="dialog(formId)" th:if="${showContactReminder}">
+  <dialog class="contact-reminder" data-contact-reminder th:attr="data-form-id=${formId}"
+          aria-labelledby="contact-reminder-title" aria-describedby="contact-reminder-text">
+    <button type="button" class="dialog-close" data-contact-close aria-label="关闭提醒">
+      <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+    </button>
+    <h2 id="contact-reminder-title">建议先完善联系方式</h2>
+    <p id="contact-reminder-text">你还没有填写联系方式。填写后，交易进入待交接时，对方可以联系你确认时间和地点。</p>
+    <div class="inline-actions">
+      <a class="button" th:href="@{/user/profile#profile-contact}" target="_blank" rel="noopener">去完善资料<span class="sr-only">（在新标签页打开）</span></a>
+      <button type="button" class="button button-outline" data-contact-continue>暂不填写，继续</button>
+    </div>
+  </dialog>
+  <noscript><p class="detail-hint">建议在<a th:href="@{/user/profile#profile-contact}">个人资料</a>填写联系方式，方便线下交接。</p></noscript>
+</th:block>

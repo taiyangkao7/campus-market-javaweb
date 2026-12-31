@@ -66,7 +66,12 @@ try {
     assert.equal(new URL(page.url()).pathname,'/order/'+settings.order);
     await page.getByLabel('交接区域',{exact:true}).selectOption('990099');
     await page.getByLabel('交接楼栋',{exact:true}).selectOption('15');
-    await page.getByLabel('交接时间',{exact:true}).fill(settings.futureTime);
+    const [date,clock]=settings.futureTime.split('T');
+    const [year,month,day]=date.split('-');
+    await page.getByLabel('年',{exact:true}).fill(year);
+    await page.getByLabel('月',{exact:true}).fill(month);
+    await page.getByLabel('日',{exact:true}).fill(day);
+    await page.getByLabel('交接时刻',{exact:true}).fill(clock.slice(0,5));
     await page.getByLabel('预约说明',{exact:true}).fill('浏览器填写检查，尚未提交');
     assert.equal(await form.evaluate(form=>form.checkValidity()),true);
     await page.locator('label[for="appointment-building"]').click();

@@ -117,26 +117,33 @@ abstract class TradeHttpAcceptance {
                 assertThat(get(buyer,"/order/"+order,200).body()).contains("appointment-building","15栋");
             });
             stage("09-appointment-proposal-not-yet-effective",()->{
-                String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(3).withNano(0).toString();
-                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",15,"meetingTime",future,"reason","约在15栋"),302);
+                LocalDate date=LocalDate.now(ZoneOffset.ofHours(8)).plusDays(3);
+                String appointment="/order/"+order+"/appointment";
+                postForm(seller,appointment,Map.of("areaId",AREA,"building",15,"meetingYear",date.getYear(),
+                        "meetingMonth",2,"meetingDay",30,"meetingClock","18:00","reason","无效日期"),400);
+                postForm(seller,appointment,Map.of("areaId",AREA,"building",15,"meetingYear",date.getYear(),
+                        "meetingMonth",date.getMonthValue(),"meetingDay",date.getDayOfMonth(),"meetingClock","18:00","reason","约在15栋"),302);
                 var detail=data(get(buyer,"/api/orders/"+order,200));
                 assertThat(detail.path("order").path("meetingTime").isNull()).isTrue();
                 assertThat(detail.path("pendingChange").path("proposedBuilding").asInt()).isEqualTo(15);
                 long change=detail.path("pendingChange").path("requestId").asLong();
                 postJson(seller,"/api/order-changes/"+change+"/accept",Map.of(),403);
+                assertThat(get(buyer,"/order/"+order,200).body()).contains("卖家提出交接预约","18:00","日 18:00");
             });
             stage("10-other-party-accepts-appointment",()->{
                 long change=data(get(buyer,"/api/orders/"+order,200)).path("pendingChange").path("requestId").asLong();
                 postForm(buyer,"/order-changes/"+change+"/accept",Map.of(),302);
                 var saved=orderData(buyer);assertThat(saved.path("meetingBuilding").asInt()).isEqualTo(15);
                 meetingTime=saved.path("meetingTime").asText();assertThat(meetingTime).isNotBlank();
+                assertThat(get(seller,"/order/"+order,200).body()).contains("买家同意预约");
             });
             stage("11-rejected-change-preserves-valid-appointment",()->{
                 String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(4).withNano(0).toString();
-                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",1,"meetingTime",future,"reason","改到1栋"),302);
-                var proposed=data(get(buyer,"/api/orders/"+order,200));
+                postForm(buyer,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",1,"meetingTime",future,"reason","改到1栋"),302);
+                var proposed=data(get(seller,"/api/orders/"+order,200));
                 assertThat(proposed.path("order").path("meetingBuilding").asInt()).isEqualTo(15);
-                postForm(buyer,"/order-changes/"+proposed.path("pendingChange").path("requestId").asLong()+"/reject",Map.of(),302);
+                postForm(seller,"/order-changes/"+proposed.path("pendingChange").path("requestId").asLong()+"/reject",Map.of(),302);
+                assertThat(get(buyer,"/order/"+order,200).body()).contains("买家提出交接预约","卖家拒绝预约");
                 assertThat(orderData(buyer).path("meetingTime").asText()).isEqualTo(meetingTime);
                 assertThat(orderData(buyer).path("meetingBuilding").asInt()).isEqualTo(15);
                 logCount=jdbc.queryForObject("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",Long.class,order);

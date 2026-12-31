@@ -143,6 +143,10 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .dialog-copy > p { color: var(--muted); font-size: 14px; }
 .dialog-copy .product-price { margin-top: 20px; }
 .dialog-copy .availability-note { margin: 20px 0 0; padding: 12px; font-size: 12px; }
+.contact-reminder { width: min(460px, calc(100% - 32px)); padding: 26px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); }
+.contact-reminder::backdrop { background: #1c342980; }
+.contact-reminder h2 { padding-inline-end: 26px; }
+.contact-reminder p { color: var(--muted); margin: 12px 0 18px; }
 .site-footer { border-top: 1px solid var(--line); background: #f1f7f2; color: #8b9c8e; font-size: 12px; }
 .footer-inner { display: flex; align-items: center; gap: 23px; padding-block: 22px; }
 .footer-brand { font-weight: 600; font-size: 16px; color: #709478; }

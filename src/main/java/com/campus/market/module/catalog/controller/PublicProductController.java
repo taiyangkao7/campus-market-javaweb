@@ -17,6 +17,7 @@ import com.campus.market.module.product.image.ProductImageService;
 import com.campus.market.module.trade.service.ReviewService;
 import jakarta.servlet.http.HttpServletResponse;
 import com.campus.market.module.message.service.ProductMessageService;
+import com.campus.market.module.user.service.OwnProfileService;
 
 @Controller
 @PublicEndpoint
@@ -29,11 +30,13 @@ public class PublicProductController {
     private final ProductImageService images;
     private final ReviewService reviews;
     private final ProductMessageService messages;
+    private final OwnProfileService profiles;
 
     public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images,
-            ReviewService reviews, ProductMessageService messages) {
+            ReviewService reviews, ProductMessageService messages, OwnProfileService profiles) {
         this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;this.reviews=reviews;
         this.messages = messages;
+        this.profiles = profiles;
     }
     @GetMapping("/product/list")
     public String list(@Valid @ModelAttribute("search") ProductSearch search, Model model,
@@ -47,8 +50,11 @@ public class PublicProductController {
         model.addAttribute("product", product);
         var gallery=images.publicGallery(id);
         model.addAttribute("gallery",gallery.isEmpty()?java.util.List.of(product.imageUrl()):gallery);
-        model.addAttribute("favorited",favorites.contains(sessions.current(request),id));
-        model.addAttribute("purchase",purchases.state(sessions.current(request),id));
+        var actor=sessions.current(request);
+        var purchase=purchases.state(actor,id);
+        model.addAttribute("favorited",favorites.contains(actor,id));
+        model.addAttribute("purchase",purchase);
+        model.addAttribute("showContactReminder",actor!=null && purchase.available() && !purchase.ownProduct() && profiles.needsContact(actor));
         model.addAttribute("sellerReview",reviews.publicOverview(products.visibleSellerId(id)).orElse(null));
         response.setHeader("Cache-Control","no-store");
         model.addAttribute("messages", messages.list(id));

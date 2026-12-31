@@ -5,8 +5,8 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-export const CANDIDATE_PATH = 'docs/candidates/TEAM_CANDIDATE_20261109_NOTICE.json';
-export const CANDIDATE_ID = 'TEAM-20261109-NOTICE';
+export const CANDIDATE_PATH = 'docs/candidates/TEAM_CANDIDATE_20261109_TRADE_UI.json';
+export const CANDIDATE_ID = 'TEAM-20261109-TRADE-UI';
 const statuses = new Set(['PENDING', 'PASS', 'FAIL', 'BLOCKED']);
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const now = () => new Date().toISOString();

@@ -25,6 +25,6 @@ public class OrderQueryService {
         if(id<=0) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
         var order=orders.find(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND));
         if(order.buyerId()!=user.id() && order.sellerId()!=user.id()) throw new BusinessException(ErrorCode.FORBIDDEN);
-        return new OrderRepository.Detail(orders.ownView(id,user.id()),orders.pending(id,user.id()),orders.logs(id),reviews.forOrder(id));
+        return new OrderRepository.Detail(orders.ownView(id,user.id()),orders.pending(id,user.id()),orders.logs(order),reviews.forOrder(id));
     }
 }

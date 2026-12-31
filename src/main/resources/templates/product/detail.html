@@ -28,7 +28,8 @@
         <p th:if="${purchase.ownProduct}" class="detail-hint">这是你发布的商品。</p>
         <p th:if="${!purchase.available and !purchase.ownProduct}" class="detail-hint">购买功能暂未开放。</p>
         <a th:if="${purchase.available and currentUser == null}" class="button" th:href="@{/login(required=true)}">登录后申请购买</a>
-        <form th:if="${purchase.available and currentUser != null and !purchase.ownProduct}" th:action="@{/product/{id}/purchase(id=${product.id})}" method="post"><button type="submit" class="button">申请购买</button></form>
+        <form id="product-purchase-form" th:if="${purchase.available and currentUser != null and !purchase.ownProduct}" th:action="@{/product/{id}/purchase(id=${product.id})}" method="post"><button type="submit" class="button">申请购买</button></form>
+        <th:block th:replace="~{fragments/contact-reminder :: dialog('product-purchase-form')}"></th:block>
         <p class="detail-hint">请在校园公共区域核验物品后交接。</p>
       </div>
       <section class="message-board">

@@ -81,6 +81,20 @@ class TradeEntryIntegrationTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(purchases);
     }
+    @Test void contactReminderOnlyAppearsForTheSignedInActorWithMissingContact() throws Exception {
+        mvc.perform(get("/product/new").session(session(BUYER)))
+                .andExpect(content().string(not(containsString("data-contact-reminder"))));
+        mvc.perform(get("/product/detail/630001").session(session(BUYER)))
+                .andExpect(content().string(not(containsString("data-contact-reminder"))));
+        jdbc.update("UPDATE users SET contact='   ' WHERE id=?",BUYER.id());
+        mvc.perform(get("/product/new").session(session(BUYER)))
+                .andExpect(content().string(containsString("data-form-id=\"product-save-form\"")));
+        mvc.perform(get("/product/detail/630001").session(session(BUYER)))
+                .andExpect(content().string(containsString("data-form-id=\"product-purchase-form\"")))
+                .andExpect(content().string(not(containsString("SELLER_PRIVATE"))));
+        mvc.perform(get("/product/detail/630001"))
+                .andExpect(content().string(not(containsString("data-contact-reminder"))));
+    }
     @Test void successfulReceiptUsesVerifiedActorAndFixedRedirect() throws Exception {
         when(purchases.create(BUYER,630001)).thenReturn(new ProductPurchase.Receipt(900001));
         mvc.perform(post("/product/630001/purchase").session(session(BUYER)).with(csrf()).contentType("application/x-www-form-urlencoded"))
