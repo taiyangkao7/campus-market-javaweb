@@ -1,4 +1,6 @@
-<div th:fragment="announcementModal" class="announcement-modal" id="announcementModal" th:if="${popupAnnouncement != null}" th:attr="data-announcement-id=${popupAnnouncement.id}" role="dialog" aria-modal="true" aria-labelledby="announcementModalTitle">
+<div th:fragment="announcementModal" class="announcement-modal" id="announcementModal" th:if="${popupAnnouncement != null}"
+     th:attr="data-announcement-id=${popupAnnouncement.id},data-viewer=${currentUser == null ? 'guest' : currentUser.id()}"
+     role="dialog" aria-modal="true" aria-labelledby="announcementModalTitle">
   <div class="announcement-modal-overlay" data-modal-close></div>
   <div class="announcement-modal-panel">
     <button type="button" class="announcement-modal-close" data-modal-close aria-label="关闭公告">
@@ -10,6 +12,10 @@
     <div class="announcement-modal-body" th:text="${popupAnnouncement.content}">公告内容</div>
     <div class="announcement-modal-actions">
       <a class="text-link" th:href="@{/announcement/detail/{id}(id=${popupAnnouncement.id})}">查看详情 <span aria-hidden="true">→</span></a>
+      <form th:if="${currentUser != null}" method="post" th:action="@{/announcement/{id}/dismiss(id=${popupAnnouncement.id})}">
+        <input type="hidden" name="fromProducts" th:value="${!homePage}">
+        <button type="submit" class="button button-small button-outline">不再弹出这条公告</button>
+      </form>
       <button type="button" class="button button-small" data-modal-close>我知道了</button>
     </div>
   </div>
@@ -17,7 +23,7 @@
     (function () {
       var modal = document.getElementById("announcementModal");
       if (!modal) { return; }
-      var key = "cm-popup-announcement-id";
+      var key = "cm-popup-announcement-id:" + modal.getAttribute("data-viewer");
       var id = modal.getAttribute("data-announcement-id");
       try { if (window.sessionStorage.getItem(key) === id) { modal.remove(); return; } } catch (e) {}
       modal.classList.add("is-open");

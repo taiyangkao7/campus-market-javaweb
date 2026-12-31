@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS announcements (
     CONSTRAINT ck_announcements_published CHECK(status <> 'PUBLISHED' OR published_at IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS ix_announcements_public ON announcements(status, published_at, id);
+CREATE TABLE IF NOT EXISTS announcement_dismissals (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    announcement_id BIGINT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, announcement_id)
+);
 
 CREATE TABLE IF NOT EXISTS wanted_posts (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

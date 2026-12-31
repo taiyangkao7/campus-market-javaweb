@@ -1,6 +1,7 @@
 package com.campus.market.module.catalog.controller;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import com.campus.market.common.auth.SessionUser;
 import com.campus.market.module.catalog.dto.*;
 import com.campus.market.module.catalog.service.*;
 import com.campus.market.module.announcement.service.PublicAnnouncementService;
@@ -17,7 +18,7 @@ public class ProductPageModel {
         this.announcements = announcements;
     }
 
-    public String render(ProductSearch search, Model model, boolean home) {
+    public String render(ProductSearch search, Model model, boolean home, SessionUser actor) {
         var result = products.search(search);
         String path = home ? "/" : "/product/list";
         model.addAttribute("pageTitle", home ? "首页" : ("popular".equals(search.sort()) ? "热门商品" : "逛商品"));
@@ -27,7 +28,7 @@ public class ProductPageModel {
         model.addAttribute("navigation", PageNavigation.of(result, page -> search.url(path, page)));
         model.addAttribute("dictionaries", dictionaries.available());
         model.addAttribute("recentAnnouncements", announcements.recent());
-        model.addAttribute("popupAnnouncement", announcements.latest());
+        model.addAttribute("popupAnnouncement", announcements.popup(actor));
         return "home";
     }
 }

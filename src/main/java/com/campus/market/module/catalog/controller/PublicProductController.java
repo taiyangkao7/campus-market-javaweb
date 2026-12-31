@@ -9,6 +9,7 @@ import com.campus.market.common.page.PageResult;
 import com.campus.market.module.catalog.dto.*;
 import com.campus.market.module.catalog.service.PublicProductService;
 import com.campus.market.common.auth.SessionManager;
+import com.campus.market.common.auth.SessionUser;
 import com.campus.market.module.favorite.service.FavoriteService;
 import jakarta.servlet.http.HttpServletRequest;
 import com.campus.market.module.trade.service.PurchaseEntryService;
@@ -35,7 +36,10 @@ public class PublicProductController {
         this.messages = messages;
     }
     @GetMapping("/product/list")
-    public String list(@Valid @ModelAttribute("search") ProductSearch search, Model model) { return pages.render(search, model, false); }
+    public String list(@Valid @ModelAttribute("search") ProductSearch search, Model model,
+                       @RequestAttribute(name = "currentUser", required = false) SessionUser actor) {
+        return pages.render(search, model, false, actor);
+    }
     @GetMapping("/product/detail/{id}")
     public String detail(@PathVariable long id, Model model,HttpServletRequest request,HttpServletResponse response) {
         var product = products.detail(id);

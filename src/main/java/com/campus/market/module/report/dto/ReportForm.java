@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public class ReportForm {
     @NotBlank(message="请选择举报类别")
-    @Pattern(regexp="DANGEROUS|OBSCENE|QUALITY", message="举报类别只能是危险商品、淫秽物品或伪劣物品")
+    @Pattern(regexp="DANGEROUS|OBSCENE|QUALITY", message="请选择页面上列出的举报类别")
     private String category = "DANGEROUS";
 
     public String getCategory() { return category; }

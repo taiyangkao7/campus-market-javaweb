@@ -39,4 +39,15 @@ public class PublicAnnouncementRepository {
                 rs.getLong("id"), rs.getString("title"), rs.getString("content"),
                 rs.getTimestamp("published_at").toLocalDateTime().atOffset(ZoneOffset.ofHours(8))), id).stream().findFirst();
     }
+
+    public boolean isDismissed(long userId, long announcementId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM announcement_dismissals WHERE user_id = ? AND announcement_id = ?)
+                """, Boolean.class, userId, announcementId));
+    }
+
+    public int dismissVisible(long userId, long announcementId) {
+        return jdbc.update("INSERT INTO announcement_dismissals (user_id, announcement_id) SELECT ?, id"
+                + VISIBLE + "AND id = ?", userId, announcementId);
+    }
 }

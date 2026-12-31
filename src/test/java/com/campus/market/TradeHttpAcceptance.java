@@ -31,7 +31,7 @@ abstract class TradeHttpAcceptance {
     final String loginPassword=UUID.randomUUID().toString();
     ConfigurableApplicationContext app;JdbcTemplate jdbc;int port,starts;boolean ownsFixture,cleanupCompleted;
     String mysqlVersion;
-    long product,order,review,blockedProduct,blockedOrder,voidedChange;
+    long product,order,review,blockedProduct,blockedOrder,voidedChange,notice;
     String meetingTime,completedTime,soldTime;
     long logCount;
     record Actor(HttpClient client,String token) {}
@@ -45,8 +45,8 @@ abstract class TradeHttpAcceptance {
             open();
             stage("01-empty-mysql-and-migrations",()->{
                 assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo(TradeHttpDatabaseGuard.SCHEMA);
-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(18);
-                for(String table:List.of("users","products","orders","reviews"))
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(19);
+                for(String table:List.of("users","products","orders","reviews","announcement_dismissals"))
                     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Long.class)).as(table).isZero();
                 assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM meeting_areas WHERE id=?",Long.class,AREA)).isZero();
                 ownsFixture=true;seedActors();
@@ -56,6 +56,16 @@ abstract class TradeHttpAcceptance {
                 assertThat(data(get(seller,"/api/session",200)).path("id").asLong()).isEqualTo(SELLER);
                 assertThat(data(get(buyer,"/api/session",200)).path("id").asLong()).isEqualTo(BUYER);
                 assertThat(data(get(admin,"/api/session",200)).path("role").asText()).isEqualTo("ADMIN");
+                jdbc.update("INSERT INTO announcements (title, content, status, published_at) VALUES (?, ?, 'PUBLISHED', CURRENT_TIMESTAMP)",
+                        "HTTP公告弹窗验收", "独立验收公告");
+                notice=jdbc.queryForObject("SELECT id FROM announcements WHERE title=?",Long.class,"HTTP公告弹窗验收");
+                String dismiss="/announcement/"+notice+"/dismiss";
+                assertThat(get(buyer,"/",200).body()).contains(dismiss);
+                postForm(buyer,dismiss,Map.of(),302);
+                postForm(buyer,dismiss,Map.of(),302);
+                assertThat(get(buyer,"/",200).body()).doesNotContain(dismiss);
+                assertThat(get(other,"/",200).body()).contains(dismiss);
+                get(buyer,"/announcement/detail/"+notice,200);
             });
             stage("03-publish-rejects-invalid-building",()->{
                 postForm(seller,"/product/create",productForm("INVALID_BUILDING",16),400);
@@ -205,7 +215,9 @@ abstract class TradeHttpAcceptance {
                 assertThat(data(get(buyer3,"/api/orders/"+blockedOrder,200)).path("order").path("status").asText()).isEqualTo("ADMIN_CLOSED");
                 assertThat(jdbc.queryForObject("SELECT audit_status FROM products WHERE id=?",String.class,blockedProduct)).isEqualTo("BLOCKED");
                 assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs",Long.class)).isEqualTo(2);
-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(18);
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(19);
+                assertThat(get(buyer3,"/",200).body()).doesNotContain("/announcement/"+notice+"/dismiss");
+                assertThat(get(seller3,"/",200).body()).contains("/announcement/"+notice+"/dismiss");
             });
             success=true;
         } catch(Exception|AssertionError failure) {
@@ -307,6 +319,7 @@ abstract class TradeHttpAcceptance {
     void cleanup() {
         // Only fixture-owned identities; no schema DROP, TRUNCATE, or cleanup against a member database.
         var cleanup=new JdbcTemplate(new DriverManagerDataSource(databaseUrl(),username,password));
+        cleanup.update("DELETE FROM announcements WHERE id=? AND title=?",notice,"HTTP公告弹窗验收");
         cleanup.update("DELETE FROM trade_moderation_logs WHERE actor_id=?",ADMIN);
         cleanup.update("DELETE FROM product_reports WHERE reporter_id BETWEEN ? AND ?",SELLER,ADMIN);
         cleanup.update("DELETE FROM reviews WHERE author_id=?",BUYER);

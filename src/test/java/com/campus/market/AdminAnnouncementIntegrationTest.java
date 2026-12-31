@@ -43,6 +43,42 @@ class AdminAnnouncementIntegrationTest {
     }
 
     @Test
+    void dismissalFollowsTheAccountAndOnlyAppliesToTheSelectedAnnouncement() throws Exception {
+        jdbc.update("""
+                INSERT INTO announcements (id, title, content, status, published_at) VALUES
+                  (1, '较早公告', '内容', 'PUBLISHED', '2020-01-01 10:00:00'),
+                  (2, '最新公告', '内容', 'PUBLISHED', '2020-01-02 10:00:00')
+                """);
+        var reader = session(2, Role.USER);
+        mvc.perform(get("/").session(reader))
+                .andExpect(content().string(containsString("action=\"/announcement/2/dismiss\"")));
+        mvc.perform(post("/announcement/2/dismiss").session(reader)).andExpect(status().isForbidden());
+        mvc.perform(post("/announcement/2/dismiss").with(csrf()))
+                .andExpect(redirectedUrl("/login?required=true"));
+        for (int retry = 0; retry < 2; retry++) {
+            mvc.perform(post("/announcement/2/dismiss").session(reader).with(csrf())
+                            .param("fromProducts", "true").param("userId", "1"))
+                    .andExpect(redirectedUrl("/product/list"));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM announcement_dismissals WHERE user_id = 2", Long.class))
+                .isEqualTo(1);
+        mvc.perform(get("/").session(session(2, Role.USER)))
+                .andExpect(content().string(not(containsString("id=\"announcementModal\""))));
+        mvc.perform(get("/product/list").session(session(2, Role.USER)))
+                .andExpect(content().string(not(containsString("id=\"announcementModal\""))));
+        mvc.perform(get("/").session(session(1, Role.ADMIN)))
+                .andExpect(content().string(containsString("action=\"/announcement/2/dismiss\"")));
+        mvc.perform(get("/announcement/detail/2").session(reader)).andExpect(status().isOk());
+
+        jdbc.update("""
+                INSERT INTO announcements (id, title, content, status, published_at)
+                VALUES (3, '另一条新公告', '内容', 'PUBLISHED', '2020-01-03 10:00:00')
+                """);
+        mvc.perform(get("/").session(reader))
+                .andExpect(content().string(containsString("action=\"/announcement/3/dismiss\"")));
+    }
+
+    @Test
     void adminSeesAnnouncementList() throws Exception {
         jdbc.update("INSERT INTO announcements (id, title, content, status) VALUES (1, '草稿公告', '内容', 'DRAFT')");
         mvc.perform(get("/admin/announcement/list").session(session(1, Role.ADMIN)))

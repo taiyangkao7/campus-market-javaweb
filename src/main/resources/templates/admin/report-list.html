@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">后台管理 · 举报</p>
       <h1>举报受理</h1>
-      <p class="intro">每条举报都必须给出处理结果和说明，系统记录处理人与处理时间；同一人对同一商品在处理前只能提交一条举报。</p>
+      <p class="intro">点击被举报对象查看详情。提交处理结果和说明后，系统会记录处理人和处理时间。</p>
     </div>
   </div>
 
@@ -29,7 +29,7 @@
   <table class="admin-table" th:if="${!rows.isEmpty()}">
     <thead>
       <tr>
-        <th scope="col">编号</th><th scope="col">商品</th><th scope="col">举报人</th><th scope="col">类别</th><th scope="col">原因</th>
+        <th scope="col">编号</th><th scope="col">被举报对象</th><th scope="col">举报人</th><th scope="col">类别</th><th scope="col">原因</th>
         <th scope="col">状态</th><th scope="col">提交</th><th scope="col">处理留痕</th>
       </tr>
     </thead>
@@ -41,9 +41,11 @@
           <a th:if="${row.targetType() == 'MESSAGE'}" th:href="@{/admin/report/message/{id}(id=${row.messageId()})}" th:text="${row.targetLabel()}">留言</a>
         </td>
         <td th:text="${row.reporter()}">举报人</td>
-        <td><span class="report-tag"
+        <td th:with="messageReport=${row.targetType() == 'MESSAGE'}"><span class="report-tag"
                   th:classappend="${row.category() == 'OBSCENE'} ? ' report-tag-obscene' : (${row.category() == 'QUALITY'} ? ' report-tag-quality' : ' report-tag-danger')"
-                  th:text="${row.category() == 'OBSCENE'} ? '淫秽物品' : (${row.category() == 'QUALITY'} ? '伪劣物品' : '危险商品')">危险商品</span></td>
+                  th:text="${row.category() == 'OBSCENE' ? (messageReport ? '色情低俗或辱骂' : '淫秽物品')
+                     : (row.category() == 'QUALITY' ? (messageReport ? '虚假或误导信息' : '伪劣物品')
+                     : (messageReport ? '危险或违规信息' : '危险商品'))}">危险商品</span></td>
         <td th:text="${row.reason()}">原因</td>
         <td>
           <span class="badge" th:classappend="${row.status() == 'PENDING'} ? ' badge-off' : ' badge-ok'"

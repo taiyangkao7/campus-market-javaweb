@@ -4,19 +4,33 @@
   <a class="breadcrumb-link" th:href="@{/product/detail/{id}(id=${message.productId()})}">← 返回商品详情</a>
   <div class="profile-card">
     <p class="eyebrow">校园互助 · 安心交易</p><h1>举报留言</h1>
-    <p class="intro">被举报留言：<strong th:text="${message.content()}">留言内容</strong>（来自 <span th:text="${message.author()}">同学</span>）</p>
+    <div class="report-target">
+      <p class="report-target-label">被举报的留言</p>
+      <blockquote th:text="${message.content()}">留言内容</blockquote>
+      <p class="detail-hint" th:text="|留言人 · ${message.author()}|">留言人 · 同学</p>
+    </div>
     <form th:action="@{/message/{id}/report(id=${message.id()})}" method="post" class="account-form wanted-form">
       <fieldset class="form-field report-category">
         <legend>举报类别 *</legend>
-        <label class="radio-line"><input type="radio" name="category" value="DANGEROUS" required checked>
-          <span class="report-tag report-tag-danger">危险商品</span><span class="detail-hint">违禁、危险或不安全的物品</span></label>
-        <label class="radio-line"><input type="radio" name="category" value="OBSCENE">
-          <span class="report-tag report-tag-obscene">淫秽物品</span><span class="detail-hint">色情低俗、侮辱性内容</span></label>
-        <label class="radio-line"><input type="radio" name="category" value="QUALITY">
-          <span class="report-tag report-tag-quality">伪劣物品</span><span class="detail-hint">假货、严重质量问题</span></label>
+        <label class="report-option">
+          <input type="radio" name="category" value="DANGEROUS" required th:checked="${reportForm.category == 'DANGEROUS'}">
+          <span><strong>危险或违规信息</strong><span class="detail-hint">例如威胁他人、引导危险行为或发布违禁交易信息。</span></span>
+        </label>
+        <label class="report-option">
+          <input type="radio" name="category" value="OBSCENE" th:checked="${reportForm.category == 'OBSCENE'}">
+          <span><strong>色情低俗或辱骂</strong><span class="detail-hint">例如色情内容、侮辱或人身攻击。</span></span>
+        </label>
+        <label class="report-option">
+          <input type="radio" name="category" value="QUALITY" th:checked="${reportForm.category == 'QUALITY'}">
+          <span><strong>虚假或误导信息</strong><span class="detail-hint">例如编造交易信息或发布误导性的商品描述。</span></span>
+        </label>
+        <p th:replace="~{fragments/forms :: fieldError('category')}"></p>
       </fieldset>
       <div class="form-field"><label for="message-report-reason">举报原因 *</label>
-        <textarea id="message-report-reason" name="reason" rows="5" required maxlength="300" placeholder="请描述这条留言的问题。"></textarea>
+        <textarea id="message-report-reason" name="reason" rows="4" required maxlength="300" aria-describedby="message-report-help"
+                  placeholder="请指出留言中有问题的内容，并说明原因。" th:text="${reportForm.reason}"></textarea>
+        <p id="message-report-help" class="detail-hint">最多 300 字。请勿填写私人联系方式。</p>
+        <p th:replace="~{fragments/forms :: fieldError('reason')}"></p>
       </div>
       <div class="inline-actions"><button class="button" type="submit">提交举报</button>
         <a class="button button-outline" th:href="@{/product/detail/{id}(id=${message.productId()})}">取消</a></div>

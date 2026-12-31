@@ -10,12 +10,18 @@
     <form th:if="${reportAvailable}" th:action="@{/product/{id}/report(id=${product.id})}" method="post" class="account-form wanted-form">
       <fieldset class="form-field report-category">
         <legend>举报类别 *</legend>
-        <label class="radio-line"><input type="radio" name="category" value="DANGEROUS" required
-               th:checked="${reportForm.category == null or reportForm.category == 'DANGEROUS'}"> <span class="report-tag report-tag-danger">危险商品</span><span class="detail-hint">违禁、危险或不安全的物品</span></label>
-        <label class="radio-line"><input type="radio" name="category" value="OBSCENE"
-               th:checked="${reportForm.category == 'OBSCENE'}"> <span class="report-tag report-tag-obscene">淫秽物品</span><span class="detail-hint">色情低俗、侮辱性内容</span></label>
-        <label class="radio-line"><input type="radio" name="category" value="QUALITY"
-               th:checked="${reportForm.category == 'QUALITY'}"> <span class="report-tag report-tag-quality">伪劣物品</span><span class="detail-hint">假货、严重质量问题</span></label>
+        <label class="report-option">
+          <input type="radio" name="category" value="DANGEROUS" required th:checked="${reportForm.category == 'DANGEROUS'}">
+          <span><strong>危险商品</strong><span class="detail-hint">违禁、危险或不安全的物品。</span></span>
+        </label>
+        <label class="report-option">
+          <input type="radio" name="category" value="OBSCENE" th:checked="${reportForm.category == 'OBSCENE'}">
+          <span><strong>淫秽物品</strong><span class="detail-hint">含有淫秽或色情内容的物品。</span></span>
+        </label>
+        <label class="report-option">
+          <input type="radio" name="category" value="QUALITY" th:checked="${reportForm.category == 'QUALITY'}">
+          <span><strong>伪劣物品</strong><span class="detail-hint">假货或存在严重质量问题的物品。</span></span>
+        </label>
         <p th:replace="~{fragments/forms :: fieldError('category')}"></p>
       </fieldset>
       <div class="form-field"><label for="report-reason">举报原因 *</label>

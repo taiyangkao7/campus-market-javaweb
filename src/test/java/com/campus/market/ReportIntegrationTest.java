@@ -241,7 +241,10 @@ class ReportIntegrationTest {
 
         mvc.perform(get("/message/" + messageId + "/report").session(session(3, Role.USER)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("举报留言")));
+                .andExpect(content().string(containsString("被举报的留言")))
+                .andExpect(content().string(containsString("这个还在吗？")))
+                .andExpect(content().string(containsString("虚假或误导信息")))
+                .andExpect(content().string(not(containsString("伪劣物品"))));
 
         mvc.perform(post("/message/" + messageId + "/report").contentType("application/x-www-form-urlencoded")
                         .session(session(3, Role.USER)).with(csrf())
@@ -253,7 +256,8 @@ class ReportIntegrationTest {
         mvc.perform(get("/product/detail/601")).andExpect(status().isOk());
         mvc.perform(get("/admin/report/list").session(session(2, Role.ADMIN)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("留言：")));
+                .andExpect(content().string(containsString("留言：")))
+                .andExpect(content().string(containsString("色情低俗或辱骂")));
     }
 
     @Test
