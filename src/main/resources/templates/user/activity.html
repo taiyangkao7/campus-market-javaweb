@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="container member-page">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="member-workspace">
+    <nav class="member-tabs" aria-label="个人中心功能"><a th:href="@{/user/profile}">个人资料</a><a th:each="entry : ${memberSections}" th:href="@{${entry.path}}" th:attr="aria-current=${entry == section ? 'page' : null}" th:text="${entry.title}">我的商品</a></nav>
+    <div class="member-activity-panel"><div class="activity-heading"><h1 th:text="${section.title}">我的商品</h1><p th:text="${section.description}"></p></div><div class="activity-pending"><span class="activity-icon"><svg class="icon" aria-hidden="true"><use th:href="'#' + ${section.icon}"/></svg></span><h2>该模块正在接入</h2><p>开放后，你可以在这里查看和管理自己的记录。</p><a class="button button-outline" th:href="@{/user/center}">返回个人中心</a></div></div>
+  </div>
+</section>
+</body>
+</html>

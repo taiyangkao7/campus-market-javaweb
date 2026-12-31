@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">后台管理 · 字典</p>
+      <h1 th:text="${kindLabel} + '管理'">分类管理</h1>
+      <p class="intro">这里的分类与校园区域会直接出现在前台筛选和商品发布表单中。不再使用的项请「停用」；正被商品引用的项不能删除。</p>
+    </div>
+  </div>
+
+  <nav class="filter-toolbar" aria-label="字典切换">
+    <div class="filter-fields">
+      <a class="button" th:classappend="${basePath == '/admin/category'} ? '' : ' button-outline'" th:href="@{/admin/category/list}">商品分类</a>
+      <a class="button" th:classappend="${basePath == '/admin/area'} ? '' : ' button-outline'" th:href="@{/admin/area/list}">校园区域</a>
+    </div>
+    <div class="filter-actions"><span class="muted" th:text="'共 ' + ${rows.size()} + ' 项'">共 0 项</span></div>
+  </nav>
+
+  <form class="account-form" method="post" th:action="${basePath} + '/new'">
+    <div class="form-field">
+      <label for="new-name" th:text="'新增' + ${kindLabel}">新增分类</label>
+      <input id="new-name" name="name" type="text" th:maxlength="${maxNameLength}" required
+             th:attr="placeholder='例如 ' + (${kindLabel == '分类'} ? '教材书籍' : '东区食堂')">
+    </div>
+    <div class="inline-actions"><button class="button" type="submit">新增</button></div>
+  </form>
+
+  <p class="empty-hint" th:if="${rows.isEmpty()}" th:text="'还没有' + ${kindLabel} + '，先在上方新增。'">空</p>
+
+  <table class="admin-table" th:if="${!rows.isEmpty()}">
+    <thead>
+      <tr>
+        <th scope="col">编号</th><th scope="col">名称</th><th scope="col">状态</th><th scope="col">被商品使用</th><th scope="col">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}">
+        <td th:text="${row.id()}">1</td>
+        <td>
+          <form method="post" th:action="${basePath} + '/' + ${row.id()} + '/rename'">
+            <input type="text" name="name" th:value="${row.name()}" th:maxlength="${maxNameLength}"
+                   th:attr="aria-label='名称 ' + ${row.name()}" required>
+            <button class="link-button" type="submit">改名</button>
+          </form>
+        </td>
+        <td>
+          <span class="badge" th:classappend="${row.enabled()} ? ' badge-ok' : ' badge-off'"
+                th:text="${row.enabled()} ? '启用' : '已停用'">启用</span>
+        </td>
+        <td th:text="${row.productCount()}">0</td>
+        <td class="inline-actions">
+          <form method="post" th:if="${row.enabled()}" th:action="${basePath} + '/' + ${row.id()} + '/disable'">
+            <button class="link-button" type="submit">停用</button>
+          </form>
+          <form method="post" th:unless="${row.enabled()}" th:action="${basePath} + '/' + ${row.id()} + '/enable'">
+            <button class="link-button" type="submit">启用</button>
+          </form>
+          <form method="post" th:action="${basePath} + '/' + ${row.id()} + '/delete'">
+            <button class="link-button" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

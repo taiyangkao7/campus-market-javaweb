@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="auth-page">
+  <div class="auth-card">
+    <div class="auth-form-panel">
+      <p class="eyebrow">WELCOME BACK</p>
+      <h1>回到你的校园集市</h1>
+      <p class="intro">登录，发现校园里下一件心仪好物。</p>
+      <div th:replace="~{fragments/recovery-code :: issued}"></div>
+      <div th:if="${param.required != null}" class="notice" role="status">你尚未登录，或会话已过期。</div>
+      <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+      <form th:action="@{/auth/login}" method="post" class="account-form">
+        <div class="form-field"><label for="login-account">账号</label><input id="login-account" name="account" type="text" required maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="请输入账号" th:value="${loginForm.account}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('account')}" aria-describedby="login-account-error"><div id="login-account-error" th:insert="~{fragments/forms :: fieldError('account')}"></div></div>
+        <div class="form-field"><label for="login-password">密码</label><input id="login-password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="请输入密码" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('password')}" aria-describedby="login-password-error"><div id="login-password-error" th:insert="~{fragments/forms :: fieldError('password')}"></div></div>
+        <button type="submit" class="button form-submit">登录</button>
+      </form>
+      <p class="auth-switch"><a th:href="@{/forgot-password}">忘记密码？使用恢复码找回</a></p>
+      <p class="auth-switch">还没有账号？<a th:href="@{/register}">注册校园账号 <span aria-hidden="true">→</span></a></p>
+      <a class="auth-back" th:href="@{/}">← 先逛逛校园好物</a>
+    </div>
+    <div class="auth-visual"><div class="auth-visual-copy"><span class="auth-visual-kicker">好物循环 · 温暖校园</span><h2>闲置的下一站，<br>是另一个人的喜欢。</h2><p>一本教材、一盏台灯，<br>让日常的小美好继续流转。</p></div></div>
+  </div>
+</section>
+</body>
+</html>

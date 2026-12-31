@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="issued" th:if="${recoveryCode != null}" class="notice recovery-notice" role="status">
+  <strong>请立即保存你的恢复码</strong>
+  <p>忘记密码时，凭账号和恢复码设置新密码。此码仅显示一次，有效期 90 天；重新生成后旧码立即失效。请保存在私人密码管理器中，不要发给他人。</p>
+  <code class="recovery-code" th:text="${recoveryCode}"></code>
+  <p>恢复码使用一次即失效。若遗失，可在正常登录后进入“账号安全”，验证当前密码并重新生成。</p>
+</div></body></html>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/admin/trade/products}">← 返回交易处置列表</a>
+  <h1>商品交易管理</h1>
+  <article class="my-wanted-card"><h2 th:text="${product.title}"></h2>
+    <p>商品编号：<span th:text="${product.productId}"></span></p>
+    <p>审核状态：<span th:text="${product.auditStatus}"></span>；交易状态：<span th:text="${product.tradeStatus}"></span></p>
+    <p th:if="${product.currentOrderId != null}">当前占用订单：<span th:text="${product.currentOrderId}"></span></p>
+    <p>处置会屏蔽商品并关闭未完成订单。已完成订单、成交时间及评价原始记录保留。</p>
+    <form th:if="${product.auditStatus != 'BLOCKED'}" method="post" th:action="@{/admin/trade/products/{id}/force-off-shelf(id=${product.productId})}" class="trade-form">
+      <label for="moderation-reason">处置原因</label><input id="moderation-reason" name="reason" maxlength="300" required>
+      <button class="button" type="submit">强制下架并处置订单</button>
+    </form>
+    <p th:if="${product.auditStatus == 'BLOCKED'}">商品已处于管理屏蔽状态。</p>
+  </article>
+  <article class="my-wanted-card"><h2>管理处置记录</h2><p th:if="${#lists.isEmpty(history)}">暂无管理处置记录</p><ol class="trade-timeline"><li th:each="entry : ${history}">
+    <span th:text="${entry.action}"></span><time th:text="${#temporals.format(entry.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
+    <p th:text="${entry.reason}"></p></li></ol></article>
+</section></body></html>

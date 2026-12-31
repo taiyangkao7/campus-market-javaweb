@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<p class="field-error" role="alert" th:fragment="fieldError(name)"
+   th:if="${fieldErrors != null && fieldErrors.containsKey(name)}"
+   th:text="${fieldErrors.get(name)}"></p>
+</body>
+</html>

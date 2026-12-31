@@ -1,0 +1,38 @@
+{
+  "baseline": "campus-market_trade_acceptance_20261101.zip",
+  "baselineSha256": "685c83e223ba636ad3cef3926de77e8c171c71c3ff222da750ffc4fd194db386",
+  "businessSourceIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlInstance.java",
+      "before": null,
+      "after": "ce796259577532a0a17d32cab8b9c0ee2f83186ed55d30e3ed271f516eb1f226"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java",
+      "before": null,
+      "after": "2d9dfc6bc4943cb37793ab03448a4fc5aaf81bd7a72c47768a1952cfb05ca485"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpAcceptance.java",
+      "before": null,
+      "after": "1a61d2ef095cf7a21713a10e6d0a98c5564b16baee0cc1c5544ac983721c4ea6"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpLifecycleMySqlTest.java",
+      "before": "371dbb76f150680b7cebe0d9420f2235c2a24cc9273fec6d851fa57d7cca4b93",
+      "after": "dd922f9fd651fed0887842462b822cf6dc25d577938b46a4bb5c91eb5d3c211a"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "before": "f121a577a3e3b738d766bd52f5c45f53d98759c8f31b6f9c71aca283f08def9c",
+      "after": "ec54ea4f1d78c17521aa7e50d482364c39d2613c5ce5919fd1c26a22e03330c2"
+    },
+    {
+      "path": "scripts/verify-trade-db-restart.ps1",
+      "before": null,
+      "after": "d70c283c58536893b842b1a6939142481cf92e001cc4454239646c0f7ab3180b"
+    }
+  ]
+}

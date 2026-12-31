@@ -1,0 +1,61 @@
+{
+  "baseline": "campus-market_team_handoff_latest_20261027.zip",
+  "baseline_sha256": "513232cc3b487f378743cb13ffca8a7bf30c596bd0bddff60b03aa5792453487",
+  "target": "20261028-leader-review-fixes",
+  "files": [
+    {
+      "path": "README.md",
+      "status": "modified",
+      "before_sha256": "f83d22e427cf37e214ed1f912d9184b84d014bc5fd122e1386fb4b1de303fff3",
+      "after_sha256": "08be254efccaf1e4f7d86fec279e947c61e494008fdef5eb1a1e2f4b0eefc51a"
+    },
+    {
+      "path": "docs/B456_PROGRESS.md",
+      "status": "modified",
+      "before_sha256": "9ab59c5c815a1d47e71e30c4d033a22bc413844f3d467110d68725c1df9bab47",
+      "after_sha256": "a18ce637a124e7b685128da6e48dc8eb81bf29c15187e1a75defa61c7feef35e"
+    },
+    {
+      "path": "docs/LEADER_REVIEW_FIX_20261028.md",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "06276971d89a2aa0cdcace50c57573d4eaee567b9e63e9919029eda3f831fd45"
+    },
+    {
+      "path": "docs/REVIEW_ENTRIES_20261027.md",
+      "status": "modified",
+      "before_sha256": "a1e41de90f106277e2dc357954a90edae225e1ee277004799945b78d769fdd8d",
+      "after_sha256": "9af6a505a63967ac5148f708a44a59a6159ce3efde95a1817c3a09ab299e2f94"
+    },
+    {
+      "path": "docs/VERIFICATION_FIX_20261028.md",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "6e5eba42c00a89674a5c6cd9f303735031009f20a32cdf136e58c1f2058a5d9a"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "status": "modified",
+      "before_sha256": "8f8cb3e9ddd012cf26de4c2849db459268540306854b341af8be65f9956fc96d",
+      "after_sha256": "3edd01a9a4e924459290e6c5e34bdce25e7b78caafacbe05cd4c52a4a267a0f6"
+    },
+    {
+      "path": "scripts/test-build-evidence.ps1",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "b777d6a159c0f5b8f580e302a0cf7425b57ce6d408bc776a148f5e0c8bb971ab"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java",
+      "status": "modified",
+      "before_sha256": "ca0937a74512fd8d5e178e82969d97387939817bad34b568b7e4cbcbc7f376ff",
+      "after_sha256": "4fb9cb333e19da15b7a7ede7d1109dda7d1d79d7f7291bb8cde1d3c36041ee9c"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "b4fea1af0fcf4aefedbf5ba2e81f79b8ae27fa4f1045ec916d72b43f511b9c63",
+      "after_sha256": "1e17625edc97976f462913d5284a558a8bf7e6254f6385d957531a29ad612759"
+    }
+  ]
+}

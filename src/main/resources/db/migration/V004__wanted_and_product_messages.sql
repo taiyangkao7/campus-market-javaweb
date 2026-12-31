@@ -1,0 +1,46 @@
+-- A-owned data contract; UI and write services will be implemented in A5.
+CREATE TABLE wanted_posts (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    category_id BIGINT NOT NULL,
+    budget DECIMAL(10,2) NOT NULL,
+    area_id BIGINT NOT NULL,
+    description TEXT NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    closed_by BIGINT NULL,
+    close_reason VARCHAR(300) NULL,
+    resolved_at TIMESTAMP NULL,
+    closed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_wanted_user FOREIGN KEY (user_id) REFERENCES users(id),
+    CONSTRAINT fk_wanted_category FOREIGN KEY (category_id) REFERENCES categories(id),
+    CONSTRAINT fk_wanted_area FOREIGN KEY (area_id) REFERENCES meeting_areas(id),
+    CONSTRAINT fk_wanted_closed_by FOREIGN KEY (closed_by) REFERENCES users(id),
+    CONSTRAINT ck_wanted_budget CHECK (budget >= 0),
+    CONSTRAINT ck_wanted_title CHECK (CHAR_LENGTH(TRIM(title)) BETWEEN 1 AND 120),
+    CONSTRAINT ck_wanted_description CHECK (CHAR_LENGTH(TRIM(description)) BETWEEN 1 AND 2000),
+    CONSTRAINT ck_wanted_status CHECK (status IN ('OPEN','RESOLVED','CLOSED')),
+    INDEX ix_wanted_public (status, created_at, id),
+    INDEX ix_wanted_user (user_id, created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE product_messages (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    product_id BIGINT NOT NULL,
+    author_id BIGINT NOT NULL,
+    parent_id BIGINT NULL,
+    content VARCHAR(300) NOT NULL,
+    hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    hidden_by BIGINT NULL,
+    hidden_reason VARCHAR(300) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_messages_product FOREIGN KEY (product_id) REFERENCES products(id),
+    CONSTRAINT fk_messages_author FOREIGN KEY (author_id) REFERENCES users(id),
+    CONSTRAINT fk_messages_parent FOREIGN KEY (parent_id) REFERENCES product_messages(id),
+    CONSTRAINT fk_messages_hidden_by FOREIGN KEY (hidden_by) REFERENCES users(id),
+    CONSTRAINT ck_messages_content CHECK (CHAR_LENGTH(TRIM(content)) BETWEEN 1 AND 300),
+    INDEX ix_messages_product (product_id, hidden, created_at, id),
+    INDEX ix_messages_parent (parent_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

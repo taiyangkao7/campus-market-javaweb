@@ -1,0 +1,46 @@
+/* B-owned order/review/moderation pages. Shared catalog and account styles stay in app.css. */
+.trade-page { max-width: 1040px; }
+.trade-page, .trade-page .collection-heading > div, .trade-page .my-wanted-card,
+.trade-page .my-wanted-list, .trade-page .form-field { min-width: 0; }
+.trade-page h1, .trade-page h2, .trade-page p, .trade-page li,
+.trade-page time, .trade-page label { overflow-wrap: anywhere; }
+.trade-page h1 { line-height: 1.35; }
+.trade-page .collection-heading > div { flex: 1; }
+.trade-page .collection-heading .budget { flex: 0 0 auto; }
+.trade-page .my-wanted-card { overflow: visible; }
+.trade-page > .my-wanted-card { margin-block: 18px; }
+.trade-page .my-wanted-card > h2:first-child { margin-top: 0; }
+.trade-page .my-wanted-card p { line-height: 1.75; }
+.trade-page .my-wanted-list { margin-block: 20px; }
+.trade-page .trade-form { display: grid; gap: 10px; width: 100%; min-width: 0; max-width: 100%; margin-block: 16px; }
+.trade-page .trade-form > label { display: block; margin-top: 6px; font-weight: 500; }
+.trade-page .trade-form input:not([type="hidden"]):not([type="checkbox"]),
+.trade-page .trade-form select, .trade-page .trade-form textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: white; color: var(--ink); font: inherit; font-size: 16px;
+}
+.trade-page .trade-form textarea { min-height: 130px; resize: vertical; }
+.trade-page .trade-form .button, .trade-page a.button {
+  box-sizing: border-box; min-height: 44px; max-width: 100%; justify-content: center;
+  white-space: normal; line-height: 1.45; text-align: center; overflow-wrap: anywhere;
+}
+.trade-page .trade-form > .button { justify-self: start; }
+.trade-page .trade-form :is(input, select, textarea, button):focus-visible {
+  outline: 3px solid #34784f; outline-offset: 3px;
+}
+.trade-page .trade-form .trade-confirm { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-block: 8px; }
+.trade-page .trade-confirm input[type="checkbox"] { flex: 0 0 auto; width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--accent); }
+.trade-page .inline-actions > .trade-form { width: auto; flex: 1 1 180px; margin: 0; }
+.trade-page .inline-actions > .trade-form .button { width: 100%; }
+.trade-page .trade-timeline { margin: 0; padding-inline-start: 24px; }
+.trade-page .trade-timeline li + li { margin-top: 18px; }
+.trade-page .trade-timeline time { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.trade-page .trade-timeline p { margin-bottom: 0; }
+@media (max-width: 700px) {
+  .trade-page .collection-heading { align-items: stretch; gap: 12px; }
+  .trade-page .collection-heading .budget { align-self: flex-start; }
+  .trade-page .trade-form > .button, .trade-page .inline-actions > .button { width: 100%; }
+  .trade-page .inline-actions { align-items: stretch; gap: 10px; }
+  .trade-page .my-wanted-card { padding: 18px; }
+}

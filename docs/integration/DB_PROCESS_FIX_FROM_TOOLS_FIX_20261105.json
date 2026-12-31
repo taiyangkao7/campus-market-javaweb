@@ -1,0 +1,73 @@
+{
+  "baseline": "campus-market_tools_fix_20261103.zip",
+  "baselineSha256": "a0b3421e7a03d372896677eb6dde62d019191392cfe984ed9303da5652176f67",
+  "productionSourceIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "docs/candidates/B8_CANDIDATE_20261105.json",
+      "before": null,
+      "after": "d3d72d01c84440ce4885719e1ae538fb07f07cc6f1bcd3e1c41ba781fa5c3fac"
+    },
+    {
+      "path": "scripts/team-acceptance.mjs",
+      "before": "9fb402f3205b8419c92c75252f1e5fa84da2fb028fb8a388bc40d8ed9b465358",
+      "after": "d37a8e939d18aa18557f1ce96dd128a54b8fddb4e64168a696f9552475bcad51"
+    },
+    {
+      "path": "scripts/verify-trade-db-restart.ps1",
+      "before": "93f80f768d41359d8ac55a720974c7daada3f2ba4cd4a7f1daab39b456ab343c",
+      "after": "3dad5b87e819dcf30e303f2b74eed3e919cd4cf16455db462178027f4a2901a0"
+    },
+    {
+      "path": "src/test/java/com/campus/market/DatabaseRestartEvidence.java",
+      "before": null,
+      "after": "017d481ec9ec8ac0913750ad062c8984719c3936ac99e63f3d2078d41e88367b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/DatabaseRestartEvidenceTest.java",
+      "before": null,
+      "after": "db4ff0a56aad14b20434c7cd8076c9d5bc195e3077abb973e82cc523a84b609c"
+    },
+    {
+      "path": "src/test/java/com/campus/market/NativeOwnedProcessProbe.java",
+      "before": null,
+      "after": "399b37f9e90d2787f1326ee62bf2df90b266843a4457070d6c426689354e404b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessFixture.java",
+      "before": null,
+      "after": "4e983564f04a4399b5b4579411a47233f43162ab40803dbdd1ba0a63d9f1133d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessTree.java",
+      "before": null,
+      "after": "2a393093ee2900c3b83f2101238611fc229f2f3ca4401bf54ee53e24190219c1"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedProcessTreeTest.java",
+      "before": null,
+      "after": "da344bb921c0caeff3e79555a86db9e6745e038cb4efbe378c3bbcde49b60ea9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedRuntimeDirectory.java",
+      "before": null,
+      "after": "2938ea632c070fdf963a6b4f3309d82d3be9121f7f93d26d04702193cb6ffb92"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OwnedRuntimeDirectoryTest.java",
+      "before": null,
+      "after": "c9658af18391a8878c6306cc95076670331ce46885327347f7bfd051abc40d99"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlInstance.java",
+      "before": "394ed8fe32b424b1902f4b33c9617992d835dcf6a122869beb9a9d4145660552",
+      "after": "9b949705263eaaad7670894ce49c5111dbe7ef39c37d9e644e441a937c065660"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java",
+      "before": "5a3a5abe36f34743f5ef50e04de7c65987fb1f5af2b57a9ce09e54ec2fbeb86f",
+      "after": "796715aa37aabbf99f7de88106b9c3fcfbf47c972bbe8f997a44008a7095be17"
+    }
+  ]
+}

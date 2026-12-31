@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">后台管理 · 用户</p>
+      <h1>用户管理</h1>
+      <p class="intro">停用后该账号立即失效、当前会话被踢下线；不能停用自己或最后一个启用中的管理员。</p>
+    </div>
+    <a class="button button-ghost" th:href="@{/audit/list}">商品审核</a>
+  </div>
+
+  <form class="filter-toolbar" method="get" th:action="@{/admin/user/list}">
+    <div class="filter-fields">
+      <label class="filter-field">账号或昵称
+        <input type="search" name="keyword" th:value="${keyword}" placeholder="搜索账号或昵称">
+      </label>
+      <label class="filter-field">角色
+        <select name="role">
+          <option value="">全部</option>
+          <option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.label()}"
+                  th:selected="${selectedRole == r.name()}">普通用户</option>
+        </select>
+      </label>
+      <label class="filter-field">状态
+        <select name="enabled">
+          <option value="">全部</option>
+          <option value="true" th:selected="${selectedEnabled == 'true'}">启用</option>
+          <option value="false" th:selected="${selectedEnabled == 'false'}">停用</option>
+        </select>
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="button button-small">筛选</button>
+      <a class="text-link" th:href="@{/admin/user/list}">重置</a>
+    </div>
+  </form>
+
+  <p class="empty-hint" th:if="${page.items.isEmpty()}">没有符合条件的用户。</p>
+
+  <table class="admin-table" th:if="${!page.items.isEmpty()}">
+    <thead>
+      <tr>
+        <th scope="col">编号</th><th scope="col">账号</th><th scope="col">昵称</th>
+        <th scope="col">角色</th><th scope="col">状态</th><th scope="col">注册</th><th scope="col">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="item : ${page.items}">
+        <td th:text="${item.id}">1</td>
+        <td class="cell-strong" th:text="${item.account}">user</td>
+        <td th:text="${item.nickname}">测试同学</td>
+        <td><span class="badge" th:classappend="${item.role().name() == 'ADMIN'} ? ' badge-admin' : ''"
+                  th:text="${item.role().label()}">普通用户</span></td>
+        <td><span class="badge" th:classappend="${item.enabled()} ? ' badge-ok' : ' badge-off'"
+                  th:text="${item.enabled()} ? '启用' : '停用'">启用</span></td>
+        <td th:text="${item.createdDate()}">2026.10.11</td>
+        <td class="cell-actions">
+          <form class="inline-form" method="post" th:if="${item.enabled()}"
+                th:action="@{/admin/user/{id}/disable(id=${item.id})}"
+                th:onsubmit="return confirm('停用后该用户立即下线，确认停用吗？');">
+            <button type="submit" class="link-button danger">停用</button>
+          </form>
+          <form class="inline-form" method="post" th:if="${!item.enabled()}"
+                th:action="@{/admin/user/{id}/enable(id=${item.id})}">
+            <button type="submit" class="link-button">启用</button>
+          </form>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <nav class="pager" th:if="${page.totalPages > 1}" aria-label="用户分页">
+    <a class="button button-ghost" th:if="${page.hasPrevious}"
+       th:href="@{/admin/user/list(page=${page.page - 1}, keyword=${keyword}, role=${selectedRole}, enabled=${selectedEnabled})}">上一页</a>
+    <span class="muted" th:text="'第 ' + ${page.page} + ' / ' + ${page.totalPages} + ' 页'">第 1 / 1 页</span>
+    <a class="button button-ghost" th:if="${page.hasNext}"
+       th:href="@{/admin/user/list(page=${page.page + 1}, keyword=${keyword}, role=${selectedRole}, enabled=${selectedEnabled})}">下一页</a>
+  </nav>
+</section>
+</body>
+</html>

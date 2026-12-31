@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="container member-page">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="profile-card">
+    <div class="profile-heading"><div><p class="eyebrow">MY PROFILE</p><h1>个人资料</h1><p class="intro">让同学认识你，也为交易留下必要的联系方式。</p></div><span class="profile-heading-icon"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span></div>
+    <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+    <form th:action="@{/user/profile}" method="post" class="account-form">
+      <div class="readonly-field"><span class="field-label">账号</span><strong th:text="${profile.account}">campus_user</strong><span class="field-help">账号不能修改</span></div>
+      <div class="form-field"><label for="profile-nickname">昵称 <span class="required-mark">*</span></label><input id="profile-nickname" name="nickname" type="text" required maxlength="40" autocomplete="nickname" th:value="${profileForm.nickname}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('nickname')}" aria-describedby="profile-nickname-error"><div id="profile-nickname-error" th:insert="~{fragments/forms :: fieldError('nickname')}"></div></div>
+      <div class="form-field"><label for="profile-contact">联系方式 <span class="optional-label">选填</span></label><input id="profile-contact" name="contact" type="text" maxlength="120" placeholder="手机号、微信号或邮箱" th:value="${profileForm.contact}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('contact')}" aria-describedby="profile-contact-help profile-contact-error"><p id="profile-contact-help" class="field-help">仅用于交易沟通，不会出现在公开列表中。留空并保存可清除联系方式。</p><div id="profile-contact-error" th:insert="~{fragments/forms :: fieldError('contact')}"></div></div>
+      <div class="profile-actions"><button type="submit" class="button">保存资料</button><a class="button button-outline" th:href="@{/user/center}">返回个人中心</a></div>
+    </form>
+    <div class="privacy-note"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><p>这里只能修改你本人的昵称和联系方式。</p></div>
+  </div>
+</section>
+</body>
+</html>

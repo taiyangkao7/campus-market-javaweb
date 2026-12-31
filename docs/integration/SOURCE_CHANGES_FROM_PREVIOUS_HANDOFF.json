@@ -1,0 +1,91 @@
+{
+  "baseline": "campus-market_team_handoff_20261027.zip; sha256 0f2c9af960bb6a2ea1c9f2c4862b86219d4bead4e75e564fb17db876a61f336e",
+  "target": "20261027-B456-buildings-review-entries",
+  "scope": "src only; documentation and evidence updates not included",
+  "files": [
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java",
+      "status": "modified",
+      "before_sha256": "e66456e6a405805f961ef7b72c6e81506ada5ef3a610a6339a5d99ca95e17953",
+      "after_sha256": "c52d71487ec96163a6b195a952171b6dda596a06cf040beb261cf7bf4855ee9f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/service/PublicProductService.java",
+      "status": "modified",
+      "before_sha256": "bae45d3d87a6e9f879f480cb11ce81fe6de9a22e9543bb5287586afbdb3ecc60",
+      "after_sha256": "02444d3a69f8c1f2d7a76bc4bc9d2f667496daacedfe73f5e0d94dfd7ecb903e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java",
+      "status": "modified",
+      "before_sha256": "b4c104ffb4faf99ee52080b46bcabac7b33dec9d61b5b5e849ac9930302b32d6",
+      "after_sha256": "b1f1552e4069aab4c0e33fd92eda0eb4e4cf1e7c493291d88cdd6baf70955f14"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "676dc89472c9b59fafc0bcf16c30335be119a74792ad045ad1e4c862e5133ff3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java",
+      "status": "modified",
+      "before_sha256": "87eeb3f5572498330f19e2526d49311ec17f9f397df39e1e5d073d56a0cb84bc",
+      "after_sha256": "c720737b0a06a64028186738d254a15d97018c1e6f6de5d1c6875f1f74eb2934"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java",
+      "status": "modified",
+      "before_sha256": "fb135a471b3b1669cd05590518d40f15c83af655ce178029b9ba5599266443c8",
+      "after_sha256": "ca0937a74512fd8d5e178e82969d97387939817bad34b568b7e4cbcbc7f376ff"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/ReviewService.java",
+      "status": "modified",
+      "before_sha256": "dd21631662ec5b1f2344d4b334c3272d206ab7bda33fddea8c9d199ceffd0955",
+      "after_sha256": "22002f7d6bff2616465c47fd634f80600c3390363ba5a67f03e98a8012bfde26"
+    },
+    {
+      "path": "src/main/resources/templates/product/detail.html",
+      "status": "modified",
+      "before_sha256": "47375266134dda765b6095e976beebede41d8da0278bb7949c53cad237fde684",
+      "after_sha256": "f995c30e907cd336e2ad1af046f72fc242df3e59b20fdf21ca5c7c05a2fa784b"
+    },
+    {
+      "path": "src/main/resources/templates/review/seller.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "164f96c8fd6556a2863c2bd6df382b3b7389fd90cdae7dd3690aa2a61c80cd64"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/review.html",
+      "status": "modified",
+      "before_sha256": "b83e93052e9ee2cf8f5fc5b00ec365eb1b39440d9ccf57da6465baf45b67b6fc",
+      "after_sha256": "09c599a985612ba27fd34bbcdd86d27251f81cae9dc4077c5e03b6ac34e75c8b"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/reviews.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "bd5fb28badc1a9ce33c159daeeda9d884bc58d253797f7bd2c6d86f0c379035b"
+    },
+    {
+      "path": "src/main/resources/templates/user/center.html",
+      "status": "modified",
+      "before_sha256": "c4dc7967d60ca4ee31cb65cb0d2dd2e5e9dbe74fa62049cf4b78b58f80436f67",
+      "after_sha256": "62e769461a7d70b5dcc03e8ae58039da8241d8b13d48d21d0d1d04233d009935"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "799502a56e9f54e6f52b3d020fe535be629db599b3ce2aadf34c616e5330b7ca"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "b4fea1af0fcf4aefedbf5ba2e81f79b8ae27fa4f1045ec916d72b43f511b9c63"
+    }
+  ]
+}

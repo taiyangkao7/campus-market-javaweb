@@ -1,0 +1,2523 @@
+--- a/src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java
++++ b/src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java
+@@ -13,6 +13,8 @@
+ import jakarta.servlet.http.HttpServletRequest;
+ import com.campus.market.module.trade.service.PurchaseEntryService;
+ import com.campus.market.module.product.image.ProductImageService;
++import com.campus.market.module.trade.service.ReviewService;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ @Controller
+ @PublicEndpoint
+@@ -23,13 +25,14 @@
+     private final SessionManager sessions;
+     private final PurchaseEntryService purchases;
+     private final ProductImageService images;
+-    public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images) {
+-        this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;
++    private final ReviewService reviews;
++    public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images,ReviewService reviews) {
++        this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;this.reviews=reviews;
+     }
+     @GetMapping("/product/list")
+     public String list(@Valid @ModelAttribute("search") ProductSearch search, Model model) { return pages.render(search, model, false); }
+     @GetMapping("/product/detail/{id}")
+-    public String detail(@PathVariable long id, Model model,HttpServletRequest request) {
++    public String detail(@PathVariable long id, Model model,HttpServletRequest request,HttpServletResponse response) {
+         var product = products.detail(id);
+         model.addAttribute("pageTitle", product.title()); model.addAttribute("activeNav", "products");
+         model.addAttribute("product", product);
+@@ -37,6 +40,8 @@
+         model.addAttribute("gallery",gallery.isEmpty()?java.util.List.of(product.imageUrl()):gallery);
+         model.addAttribute("favorited",favorites.contains(sessions.current(request),id));
+         model.addAttribute("purchase",purchases.state(sessions.current(request),id));
++        model.addAttribute("sellerReview",reviews.publicOverview(products.visibleSellerId(id)).orElse(null));
++        response.setHeader("Cache-Control","no-store");
+         return "product/detail";
+     }
+     @ResponseBody @GetMapping("/api/public/products/{id}/images")
+--- a/src/main/java/com/campus/market/module/catalog/dto/PublicProduct.java
++++ b/src/main/java/com/campus/market/module/catalog/dto/PublicProduct.java
+@@ -7,6 +7,6 @@
+         long areaId, String areaName, BigDecimal price, String conditionText,
+         String description, String imageUrl, String courseName, String major,
+         String edition, String isbn, String sellerNickname, OffsetDateTime publishedAt,
+-        long favoriteCount) {
++        long favoriteCount,Integer building) {
+     public boolean hasTextbookFields() { return courseName != null || major != null || edition != null || isbn != null; }
+ }
+--- a/src/main/java/com/campus/market/module/catalog/repository/PublicProductRepository.java
++++ b/src/main/java/com/campus/market/module/catalog/repository/PublicProductRepository.java
+@@ -23,7 +23,7 @@
+     private static final String SELECT = """
+         SELECT p.id, p.title, p.category_id, c.name AS category_name,
+                p.area_id, a.name AS area_name, p.price, p.condition_text, p.description,
+-               p.image_path, p.course_name, p.major, p.edition, p.isbn,
++               p.image_path, p.course_name, p.major, p.edition, p.isbn,p.building_number,
+                u.nickname AS seller_nickname, p.published_at,
+                (SELECT COUNT(DISTINCT f.user_id) FROM favorites f WHERE f.product_id = p.id) AS favorite_count
+         """;
+@@ -67,7 +67,7 @@
+                 PublicImage.safeUrl(rs.getString("image_path")), rs.getString("course_name"),
+                 rs.getString("major"), rs.getString("edition"), rs.getString("isbn"),
+                 rs.getString("seller_nickname"), rs.getTimestamp("published_at").toLocalDateTime().atOffset(ZoneOffset.ofHours(8)),
+-                rs.getLong("favorite_count"));
++                rs.getLong("favorite_count"),rs.getObject("building_number",Integer.class));
+     }
+     private static void equal(StringBuilder where, List<Object> args, String column, Object value) {
+         if (value != null) { where.append(" AND ").append(column).append(" = ?"); args.add(value); }
+--- a/src/main/java/com/campus/market/module/catalog/service/PublicProductService.java
++++ b/src/main/java/com/campus/market/module/catalog/service/PublicProductService.java
+@@ -17,4 +17,8 @@
+         if (id < 1) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
+         return products.findVisible(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+     }
++    public long visibleSellerId(long id) {
++        if(id<1) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
++        return products.visibleSellerId(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND));
++    }
+ }
+--- a/src/main/java/com/campus/market/module/product/controller/ProductController.java
++++ b/src/main/java/com/campus/market/module/product/controller/ProductController.java
+@@ -41,7 +41,7 @@
+     }
+     @InitBinder("productForm")
+     void fields(WebDataBinder binder) {
+-        FormSupport.allow(binder,"title","categoryId","areaId","price","conditionText",
++        FormSupport.allow(binder,"title","categoryId","areaId","building","price","conditionText",
+             "description","courseName","major","edition","isbn","imagePath","imagePaths","file","cover","_csrf");
+         binder.setAutoGrowCollectionLimit(5);
+     }
+@@ -77,6 +77,9 @@
+         // Recheck editable ownership before retaining any newly uploaded pictures.
+         if(id!=null) products.editForm(actor,id);
+         var fields=FormSupport.fields(binding,request);
++        if(form.getBuilding()==null) fields.putIfAbsent("building","请选择楼栋");
++        String[] buildingValues=request.getParameterValues("building");
++        if(buildingValues!=null && buildingValues.length!=1) fields.put("building","只能选择一个楼栋");
+         ErrorCode failureCode=ErrorCode.INVALID_ARGUMENT;
+         var files=new ArrayList<MultipartFile>();
+         var multi=WebUtils.getNativeRequest(request,MultipartHttpServletRequest.class);
+--- a/src/main/java/com/campus/market/module/product/dto/ProductForm.java
++++ b/src/main/java/com/campus/market/module/product/dto/ProductForm.java
+@@ -23,6 +23,11 @@
+     @NotNull(message = "请选择校园区域")
+     @Positive(message = "校园区域编号不正确")
+     private Long areaId;
++
++    @Min(value=1,message="楼栋请选择1至15栋")
++    @Max(value=15,message="楼栋请选择1至15栋")
++    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=BuildingNumber.class)
++    private Integer building;
+ 
+     @NotNull(message = "请输入商品价格")
+     @DecimalMin(value = "0", message = "价格不能为负数")
+@@ -94,6 +99,9 @@
+     public Long getAreaId() { return areaId; }
+     public void setAreaId(Long value) { areaId = value; }
+ 
++    public Integer getBuilding() { return building; }
++    public void setBuilding(Integer value) { building=value; }
++
+     public BigDecimal getPrice() { return price; }
+     public void setPrice(BigDecimal value) { price = value; }
+ 
+@@ -138,4 +146,12 @@
+         String cleaned = value.strip();
+         return cleaned.isEmpty() ? null : cleaned;
+     }
++
++    public static class BuildingNumber extends com.fasterxml.jackson.databind.JsonDeserializer<Integer> {
++        @Override public Integer deserialize(com.fasterxml.jackson.core.JsonParser p,
++                com.fasterxml.jackson.databind.DeserializationContext c) throws java.io.IOException {
++            if(!p.isExpectedNumberIntToken()) throw com.fasterxml.jackson.databind.JsonMappingException.from(p,"Integer building required");
++            return p.getIntValue();
++        }
++    }
+ }
+--- a/src/main/java/com/campus/market/module/product/repository/ProductRepository.java
++++ b/src/main/java/com/campus/market/module/product/repository/ProductRepository.java
+@@ -20,7 +20,7 @@
+     public record OwnProduct(long id, String title, BigDecimal price,
+             AuditStatus auditStatus, ProductTradeStatus tradeStatus,
+             String categoryName, String areaName, String imageUrl, OffsetDateTime createdAt,
+-            boolean editable,boolean offShelfAllowed,boolean republishAllowed,boolean deleteAllowed) {}
++            boolean editable,boolean offShelfAllowed,boolean republishAllowed,boolean deleteAllowed,Integer building) {}
+ 
+     public boolean lockEnabledDictionaries(long categoryId,long areaId) {
+         var categories=jdbc.query("SELECT id FROM categories WHERE id=? AND enabled=TRUE FOR UPDATE",
+@@ -36,8 +36,8 @@
+             var statement=connection.prepareStatement("""
+                 INSERT INTO products(seller_id,title,category_id,area_id,price,
+                     condition_text,description,image_path,course_name,major,edition,isbn,
+-                    audit_status,trade_status,current_order_id)
+-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'PENDING','ON_SALE',NULL)
++                    building_number,audit_status,trade_status,current_order_id)
++                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING','ON_SALE',NULL)
+                 """,new String[]{"id"});
+             statement.setLong(1,sellerId);
+             statement.setString(2,form.getTitle());
+@@ -51,6 +51,7 @@
+             statement.setString(10,form.getMajor());
+             statement.setString(11,form.getEdition());
+             statement.setString(12,form.getIsbn());
++            statement.setObject(13,form.getBuilding());
+             return statement;
+         },keys);
+         Number id=keys.getKey();
+@@ -61,7 +62,7 @@
+     public PageResult<OwnProduct> mine(long sellerId,PageRequest page) {
+         long total=jdbc.queryForObject("SELECT COUNT(*) FROM products WHERE seller_id=? AND deleted_at IS NULL",Long.class,sellerId);
+         var items=jdbc.query("""
+-            SELECT p.id,p.title,p.price,p.audit_status,p.trade_status,p.created_at,p.image_path,
++            SELECT p.id,p.title,p.price,p.audit_status,p.trade_status,p.created_at,p.image_path,p.building_number,
+                    c.name category_name,a.name area_name,
+                    CASE WHEN p.current_order_id IS NULL AND p.trade_status<>'ORDERED'
+                        AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.product_id=p.id
+@@ -79,7 +80,7 @@
+                 rs.getBoolean("unoccupied") && !"SOLD".equals(rs.getString("trade_status")) && !"BLOCKED".equals(rs.getString("audit_status")),
+                 rs.getBoolean("unoccupied") && "ON_SALE".equals(rs.getString("trade_status")) && !"BLOCKED".equals(rs.getString("audit_status")),
+                 rs.getBoolean("unoccupied") && "OFF_SHELF".equals(rs.getString("trade_status")) && !"BLOCKED".equals(rs.getString("audit_status")),
+-                rs.getBoolean("unoccupied")) ,
++                rs.getBoolean("unoccupied"),rs.getObject("building_number",Integer.class)) ,
+             sellerId,page.size(),page.offset());
+         return PageResult.of(items,total,page);
+     }
+@@ -98,7 +99,7 @@
+             """,(rs,n)->{
+                 var form=new ProductForm();
+                 form.setTitle(rs.getString("title")); form.setCategoryId(rs.getLong("category_id"));
+-                form.setAreaId(rs.getLong("area_id")); form.setPrice(rs.getBigDecimal("price"));
++                form.setAreaId(rs.getLong("area_id")); form.setBuilding(rs.getObject("building_number",Integer.class)); form.setPrice(rs.getBigDecimal("price"));
+                 form.setConditionText(rs.getString("condition_text")); form.setDescription(rs.getString("description"));
+                 form.setCourseName(rs.getString("course_name")); form.setMajor(rs.getString("major"));
+                 form.setEdition(rs.getString("edition")); form.setIsbn(rs.getString("isbn"));
+@@ -109,10 +110,10 @@
+     /** Only call from TradeStateService after locking/authorizing this product. */
+     public int updateContent(long id,ProductForm form,String cover) {
+         return jdbc.update("""
+-            UPDATE products SET title=?,category_id=?,area_id=?,price=?,condition_text=?,description=?,
++            UPDATE products SET title=?,category_id=?,area_id=?,building_number=?,price=?,condition_text=?,description=?,
+                 image_path=?,course_name=?,major=?,edition=?,isbn=?,audit_status='PENDING',updated_at=CURRENT_TIMESTAMP
+             WHERE id=? AND deleted_at IS NULL
+-            """,form.getTitle(),form.getCategoryId(),form.getAreaId(),form.getPrice(),form.getConditionText(),
++            """,form.getTitle(),form.getCategoryId(),form.getAreaId(),form.getBuilding(),form.getPrice(),form.getConditionText(),
+             form.getDescription(),cover,form.getCourseName(),form.getMajor(),form.getEdition(),form.getIsbn(),id);
+     }
+ }
+--- a/src/main/java/com/campus/market/module/trade/controller/OrderApiController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/OrderApiController.java
+@@ -19,8 +19,11 @@
+     private final SessionManager sessions;
+     private final TradeStateService states;
+     private final OrderQueryService queries;
+-    public OrderApiController(SessionManager sessions,TradeStateService states,OrderQueryService queries) {
+-        this.sessions=sessions;this.states=states;this.queries=queries;
++    private final OrderContactService contacts;
++    private final ReviewService reviews;
++    public OrderApiController(SessionManager sessions,TradeStateService states,OrderQueryService queries,
++            OrderContactService contacts,ReviewService reviews) {
++        this.sessions=sessions;this.states=states;this.queries=queries;this.contacts=contacts;this.reviews=reviews;
+     }
+     @ModelAttribute void noStore(HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
+     static void fields(HttpServletRequest request,String... allowed) {
+@@ -53,13 +56,17 @@
+     public ApiResponse<TradeStateService.ChangeState> change(@PathVariable long id,
+             @Valid @RequestBody OrderForms.Change form,HttpServletRequest request) {
+         fields(request,"_csrf");
+-        return ApiResponse.success(states.requestCancellation(sessions.require(request),id,form.kind(),form.reason()));
++        var actor=sessions.require(request);
++        if("APPOINTMENT".equals(form.kind()))
++            return ApiResponse.success(states.requestAppointment(actor,id,form.proposedAreaId(),form.proposedBuilding(),form.proposedTime(),form.reason()));
++        if(form.proposedAreaId()!=null || form.proposedBuilding()!=null || form.proposedTime()!=null) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
++        return ApiResponse.success(states.requestCancellation(actor,id,form.kind(),form.reason()));
+     }
+     @PostMapping("/api/order-changes/{id}/{action:accept|reject}")
+     public ApiResponse<TradeStateService.ChangeState> respond(@PathVariable long id,@PathVariable String action,
+             @RequestBody(required=false) Map<String,Object> body,HttpServletRequest request) {
+         empty(body,request);
+-        return ApiResponse.success(states.respondCancellation(sessions.require(request),id,action.equals("accept")));
++        return ApiResponse.success(states.respondChange(sessions.require(request),id,action.equals("accept")));
+     }
+     @GetMapping("/api/user/orders")
+     public ApiResponse<PageResult<OrderRepository.OwnOrder>> mine(@RequestParam(required=false) Integer page,
+@@ -72,4 +79,18 @@
+         fields(request);
+         return ApiResponse.success(queries.detail(sessions.require(request),id));
+     }
++    @GetMapping("/api/orders/{id}/contact")
++    public ApiResponse<OrderContactService.Contact> contact(@PathVariable long id,HttpServletRequest request) {
++        fields(request);
++        return ApiResponse.success(contacts.get(sessions.require(request),id));
++    }
++    @PostMapping(value="/api/orders/{id}/review",consumes=MediaType.APPLICATION_JSON_VALUE)
++    public ApiResponse<ReviewService.Created> review(@PathVariable long id,@Valid @RequestBody OrderForms.Review form,HttpServletRequest request) {
++        fields(request,"_csrf");
++        return ApiResponse.success(reviews.create(sessions.require(request),id,form.score(),form.content()));
++    }
++    @GetMapping("/api/user/reviews")
++    public ApiResponse<?> reviews(@RequestParam(required=false) Integer page,HttpServletRequest request) {
++        fields(request,"page");return ApiResponse.success(reviews.mine(sessions.require(request),page));
++    }
+ }
+--- a/src/main/java/com/campus/market/module/trade/controller/OrderPageController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/OrderPageController.java
+@@ -8,20 +8,38 @@
+ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+ import com.campus.market.common.auth.SessionManager;
+ import com.campus.market.module.trade.service.*;
++import com.campus.market.module.trade.repository.ReviewRepository;
++import com.campus.market.module.catalog.service.DictionaryService;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.exception.BusinessException;
++import java.time.*;
++import java.time.format.DateTimeParseException;
+ 
+ @Controller
+ public class OrderPageController {
+     private final SessionManager sessions;
+     private final TradeStateService states;
+     private final OrderQueryService queries;
+-    public OrderPageController(SessionManager sessions,TradeStateService states,OrderQueryService queries) {
+-        this.sessions=sessions;this.states=states;this.queries=queries;
++    private final OrderContactService contacts;
++    private final ReviewService reviews;
++    private final ReviewRepository reviewRows;
++    private final DictionaryService dictionaries;
++    public OrderPageController(SessionManager sessions,TradeStateService states,OrderQueryService queries,
++            OrderContactService contacts,ReviewService reviews,ReviewRepository reviewRows,DictionaryService dictionaries) {
++        this.sessions=sessions;this.states=states;this.queries=queries;this.contacts=contacts;
++        this.reviews=reviews;this.reviewRows=reviewRows;this.dictionaries=dictionaries;
+     }
+     @ModelAttribute void noStore(HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
+     @GetMapping("/order/{id}")
+     public String detail(@PathVariable long id,HttpServletRequest request,Model model) {
+         OrderApiController.fields(request);
+-        model.addAttribute("detail",queries.detail(sessions.require(request),id));
++        var detail=queries.detail(sessions.require(request),id);
++        model.addAttribute("detail",detail);
++        model.addAttribute("review",detail.review());
++        model.addAttribute("areas",dictionaries.available().areas());
++        var order=detail.order();
++        model.addAttribute("appointmentAreaId",order.meetingAreaId()!=null?order.meetingAreaId():order.productAreaId());
++        model.addAttribute("appointmentBuilding",order.meetingTime()!=null?order.meetingBuilding():order.productBuilding());
+         model.addAttribute("pageTitle","订单详情");model.addAttribute("activeNav","center");
+         return "order/detail";
+     }
+@@ -55,8 +73,40 @@
+     @PostMapping(value="/order-changes/{id}/{action:accept|reject}",consumes=MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+     public String respond(@PathVariable long id,@PathVariable String action,HttpServletRequest request,RedirectAttributes redirect) {
+         OrderApiController.fields(request,"_csrf");
+-        var result=states.respondCancellation(sessions.require(request),id,action.equals("accept"));
+-        redirect.addFlashAttribute("successMessage",action.equals("accept")?"双方已同意取消，商品恢复在售":"已拒绝取消申请，订单继续待交接");
++        var result=states.respondChange(sessions.require(request),id,action.equals("accept"));
++        redirect.addFlashAttribute("successMessage",action.equals("accept")?"已同意申请，订单详情已更新":"已拒绝申请，原有订单和预约保持不变");
+         return "redirect:/order/"+result.orderId();
+     }
++    @PostMapping(value="/order/{id}/appointment",consumes=MediaType.APPLICATION_FORM_URLENCODED_VALUE)
++    public String appointment(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
++        OrderApiController.fields(request,"_csrf","reason","areaId","building","meetingTime");
++        Long area;Integer building;OffsetDateTime time;
++        try {
++            area=Long.valueOf(request.getParameter("areaId"));
++            building=Integer.valueOf(request.getParameter("building"));
++            time=LocalDateTime.parse(request.getParameter("meetingTime")).atOffset(ZoneOffset.ofHours(8));
++        } catch(NumberFormatException | DateTimeParseException | NullPointerException failure) {
++            throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
++        }
++        states.requestAppointment(sessions.require(request),id,area,building,time,request.getParameter("reason"));
++        redirect.addFlashAttribute("successMessage","预约申请已提交，对方同意后才生效");
++        return "redirect:/order/"+id;
++    }
++    @GetMapping("/order/{id}/contact")
++    public String contact(@PathVariable long id,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request);
++        model.addAttribute("contact",contacts.get(sessions.require(request),id));
++        model.addAttribute("pageTitle","交接联系方式");model.addAttribute("activeNav","center");
++        return "order/contact";
++    }
++    @PostMapping(value="/order/{id}/review",consumes=MediaType.APPLICATION_FORM_URLENCODED_VALUE)
++    public String review(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
++        OrderApiController.fields(request,"_csrf","score","content");
++        Integer score;
++        try {score=Integer.valueOf(request.getParameter("score"));}
++        catch(NumberFormatException failure) {throw new BusinessException(ErrorCode.INVALID_ARGUMENT);}
++        reviews.create(sessions.require(request),id,score,request.getParameter("content"));
++        redirect.addFlashAttribute("successMessage","评价已提交，每笔订单只能评价一次");
++        return "redirect:/order/"+id;
++    }
+ }
+--- a/src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java
+@@ -0,0 +1,18 @@
++package com.campus.market.module.trade.controller;
++
++import org.springframework.web.bind.annotation.*;
++import jakarta.servlet.http.HttpServletRequest;
++import com.campus.market.common.api.ApiResponse;
++import com.campus.market.common.auth.PublicEndpoint;
++import com.campus.market.module.trade.service.ReviewService;
++
++@RestController
++public class PublicReviewController {
++    private final ReviewService reviews;
++    public PublicReviewController(ReviewService reviews) {this.reviews=reviews;}
++    @ModelAttribute void noStore(jakarta.servlet.http.HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
++    @PublicEndpoint @GetMapping("/api/public/sellers/{id}/reviews")
++    public ApiResponse<?> list(@PathVariable long id,@RequestParam(required=false) Integer page,HttpServletRequest request) {
++        OrderApiController.fields(request,"page");return ApiResponse.success(reviews.publicForSeller(id,page));
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java
+@@ -0,0 +1,24 @@
++package com.campus.market.module.trade.controller;
++
++import jakarta.servlet.http.*;
++import org.springframework.stereotype.Controller;
++import org.springframework.ui.Model;
++import org.springframework.web.bind.annotation.*;
++import com.campus.market.common.auth.PublicEndpoint;
++import com.campus.market.module.catalog.dto.PageNavigation;
++import com.campus.market.module.trade.service.ReviewService;
++
++@Controller
++public class SellerReviewPageController {
++    private final ReviewService reviews;
++    public SellerReviewPageController(ReviewService reviews) {this.reviews=reviews;}
++    @PublicEndpoint @GetMapping("/seller/{id}/reviews")
++    public String list(@PathVariable long id,@RequestParam(required=false) Integer page,
++            HttpServletRequest request,HttpServletResponse response,Model model) {
++        response.setHeader("Cache-Control","no-store");OrderApiController.fields(request,"page");
++        var result=reviews.sellerPage(id,page);
++        model.addAttribute("seller",result.seller());model.addAttribute("result",result.reviews());
++        model.addAttribute("navigation",PageNavigation.of(result.reviews(),n->"/seller/"+id+"/reviews?page="+n));
++        model.addAttribute("pageTitle","卖家评价");model.addAttribute("activeNav","products");return "review/seller";
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
+@@ -0,0 +1,85 @@
++package com.campus.market.module.trade.controller;
++
++import jakarta.servlet.http.*;
++import jakarta.validation.Valid;
++import org.springframework.stereotype.Controller;
++import org.springframework.ui.Model;
++import org.springframework.web.bind.annotation.*;
++import org.springframework.web.servlet.mvc.support.RedirectAttributes;
++import com.campus.market.common.api.*;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.module.trade.dto.OrderForms;
++import com.campus.market.module.trade.repository.TradeModerationRepository;
++import com.campus.market.module.trade.service.*;
++import com.campus.market.module.catalog.dto.PageNavigation;
++import org.springframework.web.util.UriComponentsBuilder;
++
++/** B事务的可运行管理入口；C可复用API或直接调用服务。 */
++@Controller
++public class TradeModerationController {
++    private final SessionManager sessions;private final ActorAccess access;
++    private final TradeStateService states;private final TradeModerationRepository rows;private final ReviewService reviews;
++    public TradeModerationController(SessionManager sessions,ActorAccess access,TradeStateService states,TradeModerationRepository rows,ReviewService reviews) {
++        this.sessions=sessions;this.access=access;this.states=states;this.rows=rows;this.reviews=reviews;
++    }
++    @ModelAttribute void noStore(HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
++    @GetMapping("/admin/trade/reviews")
++    public String reviews(@RequestParam(defaultValue="all") String visibility,@RequestParam(required=false) Long orderId,
++            @RequestParam(required=false) Integer page,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request,"page","visibility","orderId");
++        var result=reviews.administration(sessions.require(request),visibility,orderId,page);
++        model.addAttribute("result",result);model.addAttribute("visibility",visibility);model.addAttribute("orderId",orderId);
++        model.addAttribute("navigation",PageNavigation.of(result,n->{
++            var url=UriComponentsBuilder.fromPath("/admin/trade/reviews").queryParam("visibility",visibility).queryParam("page",n);
++            if(orderId!=null) url.queryParam("orderId",orderId);return url.build().toUriString();
++        }));
++        model.addAttribute("pageTitle","评价管理");model.addAttribute("activeNav","admin-reviews");return "trade-admin/reviews";
++    }
++    @GetMapping("/api/admin/trade/reviews") @ResponseBody
++    public ApiResponse<?> reviewsApi(@RequestParam(defaultValue="all") String visibility,@RequestParam(required=false) Long orderId,
++            @RequestParam(required=false) Integer page,HttpServletRequest request) {
++        OrderApiController.fields(request,"page","visibility","orderId");
++        return ApiResponse.success(reviews.administration(sessions.require(request),visibility,orderId,page));
++    }
++    @PostMapping(value="/api/admin/products/{id}/force-off-shelf",consumes="application/json") @ResponseBody
++    public ApiResponse<?> block(@PathVariable long id,@Valid @RequestBody OrderForms.Reason form,HttpServletRequest request) {
++        OrderApiController.fields(request,"_csrf");
++        return ApiResponse.success(states.forceOffShelf(sessions.require(request),id,form.reason()));
++    }
++    @GetMapping("/admin/trade/products/{id}")
++    public String product(@PathVariable long id,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request);access.admin(sessions.require(request));
++        if(id<=0) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
++        model.addAttribute("product",rows.product(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND)));
++        model.addAttribute("history",rows.history(id));model.addAttribute("pageTitle","交易管理处置");
++        return "trade-admin/product";
++    }
++    @PostMapping(value="/admin/trade/products/{id}/force-off-shelf",consumes="application/x-www-form-urlencoded")
++    public String productPost(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
++        OrderApiController.fields(request,"_csrf","reason");
++        states.forceOffShelf(sessions.require(request),id,request.getParameter("reason"));
++        redirect.addFlashAttribute("successMessage","商品已屏蔽，未完成订单已管理关闭；已成交历史保留");
++        return "redirect:/admin/trade/products/"+id;
++    }
++    @PostMapping(value="/api/admin/reviews/{id}/hide",consumes="application/json") @ResponseBody
++    public ApiResponse<?> hide(@PathVariable long id,@Valid @RequestBody OrderForms.Reason form,HttpServletRequest request) {
++        OrderApiController.fields(request,"_csrf");return ApiResponse.success(reviews.hide(sessions.require(request),id,form.reason()));
++    }
++    @GetMapping("/api/admin/reviews/{id}") @ResponseBody
++    public ApiResponse<?> evidence(@PathVariable long id,HttpServletRequest request) {
++        OrderApiController.fields(request);return ApiResponse.success(reviews.evidence(sessions.require(request),id));
++    }
++    @GetMapping("/admin/trade/reviews/{id}")
++    public String review(@PathVariable long id,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request);
++        model.addAttribute("review",reviews.evidence(sessions.require(request),id));
++        model.addAttribute("pageTitle","评价管理处置");model.addAttribute("activeNav","admin-reviews");return "trade-admin/review";
++    }
++    @PostMapping(value="/admin/trade/reviews/{id}/hide",consumes="application/x-www-form-urlencoded")
++    public String hidePost(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
++        OrderApiController.fields(request,"_csrf","reason");reviews.hide(sessions.require(request),id,request.getParameter("reason"));
++        redirect.addFlashAttribute("successMessage","评价已屏蔽，原文与管理记录已保留");
++        return "redirect:/admin/trade/reviews/"+id;
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/dto/OrderForms.java
++++ b/src/main/java/com/campus/market/module/trade/dto/OrderForms.java
+@@ -2,11 +2,36 @@
+ 
+ import jakarta.validation.constraints.*;
+ import com.fasterxml.jackson.annotation.JsonAnySetter;
++import com.fasterxml.jackson.core.*;
++import com.fasterxml.jackson.databind.*;
++import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
++import java.io.IOException;
+ 
+ /** IDs and prices belonging to other parties are deliberately absent. */
+ public final class OrderForms {
+     private OrderForms() {}
+-    public record Create(@NotNull @Positive Long productId) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
++    public record Create(@NotNull @Positive @JsonDeserialize(using=StrictId.class) Long productId) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
+     public record Reason(@NotBlank @Size(max=300) String reason) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
+-    public record Change(@NotBlank String kind,@NotBlank @Size(max=300) String reason) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
++    public record Change(@NotBlank String kind,@NotBlank @Size(max=300) String reason,
++            @JsonDeserialize(using=StrictId.class) Long proposedAreaId,java.time.OffsetDateTime proposedTime,
++            @Min(1) @Max(15) @JsonDeserialize(using=StrictBuilding.class) Integer proposedBuilding) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
++    public record Review(@NotNull @Min(1) @Max(5) @JsonDeserialize(using=StrictScore.class) Integer score,@NotBlank @Size(max=300) String content) { @JsonAnySetter public void unknown(String name,Object value) { throw new IllegalArgumentException("Unexpected field"); } }
++    public static class StrictScore extends JsonDeserializer<Integer> {
++        @Override public Integer deserialize(JsonParser p,DeserializationContext c) throws IOException {
++            if(!p.isExpectedNumberIntToken()) throw JsonMappingException.from(p,"Integer score required");
++            return p.getIntValue();
++        }
++    }
++    public static class StrictId extends JsonDeserializer<Long> {
++        @Override public Long deserialize(JsonParser p,DeserializationContext c) throws IOException {
++            if(!p.isExpectedNumberIntToken()) throw JsonMappingException.from(p,"Integer ID required");
++            return p.getLongValue();
++        }
++    }
++    public static class StrictBuilding extends JsonDeserializer<Integer> {
++        @Override public Integer deserialize(JsonParser p,DeserializationContext c) throws IOException {
++            if(!p.isExpectedNumberIntToken()) throw JsonMappingException.from(p,"Integer building required");
++            return p.getIntValue();
++        }
++    }
+ }
+--- a/src/main/java/com/campus/market/module/trade/integration/OwnReviewsPage.java
++++ b/src/main/java/com/campus/market/module/trade/integration/OwnReviewsPage.java
+@@ -0,0 +1,23 @@
++package com.campus.market.module.trade.integration;
++
++import org.springframework.stereotype.Component;
++import org.springframework.ui.Model;
++import com.campus.market.common.auth.SessionUser;
++import com.campus.market.common.page.PageRequest;
++import com.campus.market.module.catalog.dto.PageNavigation;
++import com.campus.market.module.trade.service.ReviewService;
++import com.campus.market.module.user.dto.MemberSection;
++import com.campus.market.module.user.integration.MemberActivityPage;
++
++@Component
++public class OwnReviewsPage implements MemberActivityPage {
++    private final ReviewService reviews;
++    public OwnReviewsPage(ReviewService reviews) {this.reviews=reviews;}
++    @Override public MemberSection section() {return MemberSection.REVIEWS;}
++    @Override public String render(SessionUser actor,PageRequest page,Model model) {
++        var result=reviews.mine(actor,page.page());
++        model.addAttribute("result",result);
++        model.addAttribute("navigation",PageNavigation.of(result,n->"/user/reviews?page="+n));
++        return "review/mine";
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/repository/OrderRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/OrderRepository.java
+@@ -15,19 +15,23 @@
+     private final JdbcTemplate jdbc;
+     public OrderRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+     public record Order(long id,long productId,long buyerId,long sellerId,OrderStatus status) {}
+-    public record Change(long id,long orderId,long requesterId,String kind,String status,String reason) {}
++    public record Change(long id,long orderId,long requesterId,String kind,String status,String reason,
++            Long proposedAreaId,Integer proposedBuilding,LocalDateTime proposedTime) {}
+     public record OwnOrder(long id,long productId,String titleSnapshot,BigDecimal priceSnapshot,
+             OrderStatus status,String partyRole,String buyerNickname,String sellerNickname,
+-            String meetingAreaName,OffsetDateTime meetingTime,OffsetDateTime createdAt,
+-            OffsetDateTime completedAt,OffsetDateTime endedAt) {}
+-    public record PendingChange(long requestId,String kind,String status,String reason,boolean requestedByMe) {}
++            String meetingAreaName,Integer meetingBuilding,OffsetDateTime meetingTime,OffsetDateTime createdAt,
++            OffsetDateTime completedAt,OffsetDateTime endedAt,Long meetingAreaId,
++            Long productAreaId,String productAreaName,Integer productBuilding) {}
++    public record PendingChange(long requestId,String kind,String status,String reason,boolean requestedByMe,
++            String proposedAreaName,Integer proposedBuilding,OffsetDateTime proposedTime) {}
+     public record ActionLog(long id,String action,String actionLabel,String fromStatus,String toStatus,
+             String reason,OffsetDateTime createdAt) {}
+-    public record Detail(OwnOrder order,PendingChange pendingChange,List<ActionLog> logs) {}
++    public record Detail(OwnOrder order,PendingChange pendingChange,List<ActionLog> logs,ReviewRepository.Review review) {}
+     private static final RowMapper<Order> ORDER=(rs,n)->new Order(rs.getLong("id"),rs.getLong("product_id"),
+         rs.getLong("buyer_id"),rs.getLong("seller_id"),OrderStatus.valueOf(rs.getString("status")));
+     private static final RowMapper<Change> CHANGE=(rs,n)->new Change(rs.getLong("id"),rs.getLong("order_id"),
+-        rs.getLong("requester_id"),rs.getString("kind"),rs.getString("status"),rs.getString("reason"));
++        rs.getLong("requester_id"),rs.getString("kind"),rs.getString("status"),rs.getString("reason"),
++        rs.getObject("proposed_area_id",Long.class),rs.getObject("proposed_building",Integer.class),rs.getObject("proposed_time",LocalDateTime.class));
+     public Optional<Order> find(long id) {
+         return jdbc.query("SELECT id,product_id,buyer_id,seller_id,status FROM orders WHERE id=?",ORDER,id).stream().findFirst();
+     }
+@@ -43,6 +47,24 @@
+     public boolean hasPendingChange(long orderId) {
+         return !jdbc.query("SELECT id FROM order_change_requests WHERE order_id=? AND status='PENDING' ORDER BY id FOR UPDATE",
+             (rs,n)->rs.getLong(1),orderId).isEmpty();
++    }
++    public List<Order> activeForUpdate(long productId) {
++        return jdbc.query("SELECT * FROM orders WHERE product_id=? AND status IN ('PENDING_CONFIRMATION','WAITING_HANDOVER') ORDER BY id FOR UPDATE",ORDER,productId);
++    }
++    public boolean lockEnabledArea(long id) {
++        return !jdbc.query("SELECT id FROM meeting_areas WHERE id=? AND enabled=TRUE FOR UPDATE",(rs,n)->rs.getLong(1),id).isEmpty();
++    }
++    public long insertAppointment(long orderId,long actor,String reason,long area,Integer building,LocalDateTime time) {
++        var key=new GeneratedKeyHolder();
++        jdbc.update(c->{
++            var s=c.prepareStatement("INSERT INTO order_change_requests(order_id,requester_id,kind,reason,proposed_area_id,proposed_building,proposed_time) VALUES(?,?,'APPOINTMENT',?,?,?,?)",new String[]{"id"});
++            s.setLong(1,orderId);s.setLong(2,actor);s.setString(3,reason);s.setLong(4,area);s.setObject(5,building);s.setObject(6,time);return s;
++        },key);
++        if(key.getKey()==null) throw new IllegalStateException("Missing request ID");
++        return key.getKey().longValue();
++    }
++    public int appointment(long id,long area,Integer building,LocalDateTime time) {
++        return jdbc.update("UPDATE orders SET meeting_area_id=?,meeting_building=?,meeting_time=?,updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND status='WAITING_HANDOVER'",area,building,time,id);
+     }
+     public long insertCancellation(long orderId,long actor,String reason) {
+         var key=new GeneratedKeyHolder();
+@@ -85,8 +107,10 @@
+             (rs,n)->rs.getLong(1),orderId,actor,action).isEmpty();
+     }
+     private static final String VIEW="""
+-        SELECT o.*,b.nickname AS buyer_nickname,s.nickname AS seller_nickname,a.name AS meeting_area_name
++        SELECT o.*,b.nickname AS buyer_nickname,s.nickname AS seller_nickname,a.name AS meeting_area_name,
++            p.area_id AS product_area_id,pa.name AS product_area_name,p.building_number AS product_building
+         FROM orders o JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
++        JOIN products p ON p.id=o.product_id JOIN meeting_areas pa ON pa.id=p.area_id
+         LEFT JOIN meeting_areas a ON a.id=o.meeting_area_id
+         """;
+     public PageResult<OwnOrder> mine(long actor,PageRequest page,OrderStatus status) {
+@@ -104,9 +128,9 @@
+             (rs,n)->own(rs,actor),id,actor,actor).stream().findFirst().orElseThrow();
+     }
+     public PendingChange pending(long orderId,long actor) {
+-        return jdbc.query("SELECT * FROM order_change_requests WHERE order_id=? AND status='PENDING'",
++        return jdbc.query("SELECT r.*,a.name AS proposed_area_name FROM order_change_requests r LEFT JOIN meeting_areas a ON a.id=r.proposed_area_id WHERE r.order_id=? AND r.status='PENDING'",
+             (rs,n)->new PendingChange(rs.getLong("id"),rs.getString("kind"),rs.getString("status"),
+-                rs.getString("reason"),rs.getLong("requester_id")==actor),orderId).stream().findFirst().orElse(null);
++                rs.getString("reason"),rs.getLong("requester_id")==actor,rs.getString("proposed_area_name"),rs.getObject("proposed_building",Integer.class),time(rs,"proposed_time")),orderId).stream().findFirst().orElse(null);
+     }
+     public List<ActionLog> logs(long orderId) {
+         return jdbc.query("SELECT * FROM order_action_logs WHERE order_id=? ORDER BY id",
+@@ -117,7 +141,8 @@
+         return new OwnOrder(rs.getLong("id"),rs.getLong("product_id"),rs.getString("title_snapshot"),
+             rs.getBigDecimal("price_snapshot"),OrderStatus.valueOf(rs.getString("status")),
+             actor==rs.getLong("buyer_id")?"BUYER":"SELLER",rs.getString("buyer_nickname"),rs.getString("seller_nickname"),
+-            rs.getString("meeting_area_name"),time(rs,"meeting_time"),time(rs,"created_at"),time(rs,"completed_at"),time(rs,"ended_at"));
++            rs.getString("meeting_area_name"),rs.getObject("meeting_building",Integer.class),time(rs,"meeting_time"),time(rs,"created_at"),time(rs,"completed_at"),time(rs,"ended_at"),
++            rs.getObject("meeting_area_id",Long.class),rs.getObject("product_area_id",Long.class),rs.getString("product_area_name"),rs.getObject("product_building",Integer.class));
+     }
+     private static OffsetDateTime time(ResultSet rs,String name) throws SQLException {
+         var time=rs.getObject(name,LocalDateTime.class);
+@@ -133,6 +158,11 @@
+             case "ACCEPT_CANCELLATION" -> "另一方同意取消";
+             case "REJECT_CANCELLATION" -> "另一方拒绝取消";
+             case "COMPLETE_ORDER" -> "买家确认交易完成";
++            case "ADMIN_CLOSE_ORDER" -> "管理员强制下架并关闭订单";
++            case "REQUEST_APPOINTMENT" -> "提出交接预约";
++            case "ACCEPT_APPOINTMENT" -> "另一方同意预约";
++            case "REJECT_APPOINTMENT" -> "另一方拒绝预约";
++            case "CREATE_REVIEW" -> "买家提交评价";
+             default -> "订单状态变更";
+         };
+     }
+--- a/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
+@@ -0,0 +1,88 @@
++package com.campus.market.module.trade.repository;
++
++import java.sql.*;
++import java.time.*;
++import java.util.*;
++import org.springframework.jdbc.core.*;
++import org.springframework.jdbc.support.GeneratedKeyHolder;
++import org.springframework.stereotype.Repository;
++import com.campus.market.common.page.*;
++
++@Repository
++public class ReviewRepository {
++    private final JdbcTemplate jdbc;
++    public ReviewRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
++    public record Review(long reviewId,long orderId,int score,String content,boolean hidden,OffsetDateTime createdAt) {}
++    public record OwnReview(long reviewId,long orderId,String titleSnapshot,int score,String content,boolean hidden,OffsetDateTime createdAt) {}
++    public record PublicReview(int score,String content,String authorNickname,OffsetDateTime createdAt) {}
++    public record Evidence(long reviewId,long orderId,long productId,int score,String content,boolean hidden,Long hiddenBy,String hiddenReason) {}
++    public record Summary(long count,java.math.BigDecimal averageScore) {}
++    public record AdminReview(long reviewId,long orderId,String titleSnapshot,String sellerNickname,
++            String authorNickname,int score,boolean hidden,OffsetDateTime createdAt) {}
++    private static final RowMapper<Evidence> EVIDENCE=(rs,n)->new Evidence(rs.getLong("id"),rs.getLong("order_id"),rs.getLong("product_id"),
++        rs.getInt("score"),rs.getString("content"),rs.getBoolean("hidden"),rs.getObject("hidden_by",Long.class),rs.getString("hidden_reason"));
++    public Optional<Evidence> evidence(long id,boolean lock) {
++        return jdbc.query("SELECT r.*,o.product_id FROM reviews r JOIN orders o ON o.id=r.order_id WHERE r.id=?"+(lock?" FOR UPDATE":""),EVIDENCE,id)
++            .stream().findFirst();
++    }
++    public Review forOrder(long id) {
++        return jdbc.query("SELECT * FROM reviews WHERE order_id=?",(rs,n)->new Review(rs.getLong("id"),id,rs.getInt("score"),
++            rs.getBoolean("hidden")?null:rs.getString("content"),rs.getBoolean("hidden"),time(rs)),id).stream().findFirst().orElse(null);
++    }
++    public long insert(long order,long actor,int score,String content) {
++        var key=new GeneratedKeyHolder();
++        jdbc.update(c->{var s=c.prepareStatement("INSERT INTO reviews(order_id,author_id,score,content) VALUES(?,?,?,?)",new String[]{"id"});
++            s.setLong(1,order);s.setLong(2,actor);s.setInt(3,score);s.setString(4,content);return s;},key);
++        if(key.getKey()==null) throw new IllegalStateException("Missing review ID");
++        return key.getKey().longValue();
++    }
++    public int hide(long id,long administrator,String reason) {
++        return jdbc.update("UPDATE reviews SET hidden=TRUE,hidden_by=?,hidden_reason=? WHERE id=? AND hidden=FALSE",administrator,reason,id);
++    }
++    public PageResult<OwnReview> mine(long actor,PageRequest page) {
++        long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM reviews WHERE author_id=?",Long.class,actor));
++        var items=jdbc.query("SELECT r.*,o.title_snapshot FROM reviews r JOIN orders o ON o.id=r.order_id WHERE r.author_id=? ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",
++            (rs,n)->new OwnReview(rs.getLong("id"),rs.getLong("order_id"),rs.getString("title_snapshot"),rs.getInt("score"),
++                rs.getBoolean("hidden")?null:rs.getString("content"),rs.getBoolean("hidden"),time(rs)),actor,page.size(),page.offset());
++        return PageResult.of(items,total,page);
++    }
++    private static final String PUBLIC_FROM="""
++        FROM reviews r JOIN orders o ON o.id=r.order_id JOIN products p ON p.id=o.product_id
++        JOIN users s ON s.id=o.seller_id JOIN users b ON b.id=r.author_id
++        WHERE o.seller_id=? AND o.status='COMPLETED' AND r.hidden=FALSE
++        AND p.audit_status='APPROVED' AND p.deleted_at IS NULL AND s.enabled=TRUE
++        """;
++    public boolean sellerExists(long id) {
++        return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getLong(1),id).isEmpty();
++    }
++    public Optional<String> sellerNickname(long id) {
++        return jdbc.query("SELECT nickname FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getString(1),id).stream().findFirst();
++    }
++    public Summary publicSummary(long seller) {
++        return jdbc.queryForObject("SELECT COUNT(*) AS total,AVG(r.score) AS average_score "+PUBLIC_FROM,(rs,n)->{
++            var average=rs.getBigDecimal("average_score");
++            return new Summary(rs.getLong("total"),average==null?null:average.setScale(1,java.math.RoundingMode.HALF_UP));
++        },seller);
++    }
++    public PageResult<AdminReview> administration(String visibility,Long orderId,PageRequest page) {
++        String from=" FROM reviews r JOIN orders o ON o.id=r.order_id JOIN users s ON s.id=o.seller_id JOIN users b ON b.id=r.author_id WHERE 1=1";
++        var args=new ArrayList<Object>();
++        if(!"all".equals(visibility)) {from+=" AND r.hidden=?";args.add("hidden".equals(visibility));}
++        if(orderId!=null) {from+=" AND r.order_id=?";args.add(orderId);}
++        long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*)"+from,Long.class,args.toArray()));
++        args.add(page.size());args.add(page.offset());
++        var items=jdbc.query("SELECT r.id,r.order_id,r.score,r.hidden,r.created_at,o.title_snapshot,s.nickname AS seller,b.nickname AS author"+from+" ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",
++            (rs,n)->new AdminReview(rs.getLong("id"),rs.getLong("order_id"),rs.getString("title_snapshot"),rs.getString("seller"),rs.getString("author"),
++                rs.getInt("score"),rs.getBoolean("hidden"),time(rs)),args.toArray());
++        return PageResult.of(items,total,page);
++    }
++    public PageResult<PublicReview> publicForSeller(long seller,PageRequest page) {
++        long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) "+PUBLIC_FROM,Long.class,seller));
++        var items=jdbc.query("SELECT r.score,r.content,r.created_at,b.nickname AS author_nickname "+PUBLIC_FROM+" ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",
++            (rs,n)->new PublicReview(rs.getInt("score"),rs.getString("content"),rs.getString("author_nickname"),time(rs)),seller,page.size(),page.offset());
++        return PageResult.of(items,total,page);
++    }
++    private static OffsetDateTime time(ResultSet rs) throws SQLException {
++        return rs.getObject("created_at",LocalDateTime.class).atOffset(ZoneOffset.ofHours(8));
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java
+@@ -0,0 +1,35 @@
++package com.campus.market.module.trade.repository;
++
++import java.time.*;
++import java.util.*;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Repository;
++
++/** B模块的管理处置证据；C后台调用同一事务服务。 */
++@Repository
++public class TradeModerationRepository {
++    private final JdbcTemplate jdbc;
++    public TradeModerationRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
++    public record ProductView(long productId,String title,String auditStatus,String tradeStatus,Long currentOrderId) {}
++    public record Entry(long id,String action,long actorId,String reason,OffsetDateTime createdAt) {}
++    public Optional<ProductView> product(long id) {
++        return jdbc.query("SELECT * FROM products WHERE id=?",(rs,n)->new ProductView(rs.getLong("id"),rs.getString("title"),
++            rs.getString("audit_status"),rs.getString("trade_status"),rs.getObject("current_order_id",Long.class)),id).stream().findFirst();
++    }
++    public int blockProduct(long id,long administrator,String reason,boolean sold) {
++        return jdbc.update("""
++            UPDATE products SET audit_status='BLOCKED',trade_status=?,current_order_id=NULL,
++            audited_by=?,audited_at=CURRENT_TIMESTAMP(6),audit_note=?,updated_at=CURRENT_TIMESTAMP(6)
++            WHERE id=? AND deleted_at IS NULL
++            """,sold?"SOLD":"OFF_SHELF",administrator,reason,id);
++    }
++    public int log(long product,Long order,Long review,long administrator,String action,String reason) {
++        return jdbc.update("INSERT INTO trade_moderation_logs(product_id,order_id,review_id,actor_id,action,reason) VALUES(?,?,?,?,?,?)",
++            product,order,review,administrator,action,reason);
++    }
++    public List<Entry> history(long product) {
++        return jdbc.query("SELECT * FROM trade_moderation_logs WHERE product_id=? ORDER BY id",(rs,n)->new Entry(
++            rs.getLong("id"),rs.getString("action"),rs.getLong("actor_id"),rs.getString("reason"),
++            rs.getObject("created_at",LocalDateTime.class).atOffset(ZoneOffset.ofHours(8))),product);
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/service/OrderContactService.java
++++ b/src/main/java/com/campus/market/module/trade/service/OrderContactService.java
+@@ -0,0 +1,37 @@
++package com.campus.market.module.trade.service;
++
++import org.springframework.stereotype.Service;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.transaction.annotation.*;
++import com.campus.market.common.auth.SessionUser;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.common.status.OrderStatus;
++import com.campus.market.module.trade.repository.TradeRepository;
++
++@Service
++public class OrderContactService {
++    private final TradeStateService states;
++    private final TradeRepository trades;
++    private final JdbcTemplate jdbc;
++    public OrderContactService(TradeStateService states,TradeRepository trades,JdbcTemplate jdbc) {
++        this.states=states;this.trades=trades;this.jdbc=jdbc;
++    }
++    public record Contact(long orderId,String counterpartyNickname,String contact) {}
++    // This read deliberately obtains the same short-lived locks as a state change.
++    @Transactional(rollbackFor=Exception.class)
++    public Contact get(SessionUser actor,long orderId) {
++        var locked=states.lockOrder(actor,orderId);var order=locked.order();
++        if(order.status()!=OrderStatus.WAITING_HANDOVER
++                || trades.lockEnabledParticipants(order.buyerId(),order.sellerId()).size()!=2)
++            throw new BusinessException(ErrorCode.FORBIDDEN);
++        var p=locked.product();
++        if(p.deleted() || p.auditStatus()!=com.campus.market.common.status.AuditStatus.APPROVED
++                || p.tradeStatus()!=com.campus.market.common.status.ProductTradeStatus.ORDERED
++                || !Long.valueOf(orderId).equals(p.currentOrderId())) throw new BusinessException(ErrorCode.FORBIDDEN);
++        long other=actor.id()==order.buyerId()?order.sellerId():order.buyerId();
++        return jdbc.query("SELECT nickname,contact FROM users WHERE id=? AND enabled=TRUE",(rs,n)->
++            new Contact(orderId,rs.getString("nickname"),rs.getString("contact")),other).stream().findFirst()
++            .orElseThrow(()->new BusinessException(ErrorCode.FORBIDDEN));
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/service/OrderQueryService.java
++++ b/src/main/java/com/campus/market/module/trade/service/OrderQueryService.java
+@@ -8,13 +8,15 @@
+ import com.campus.market.common.page.*;
+ import com.campus.market.common.status.OrderStatus;
+ import com.campus.market.module.trade.repository.OrderRepository;
++import com.campus.market.module.trade.repository.ReviewRepository;
+ 
+ @Service
+ @Transactional(readOnly=true)
+ public class OrderQueryService {
+     private final OrderRepository orders;
+     private final ActorAccess access;
+-    public OrderQueryService(OrderRepository orders,ActorAccess access) {this.orders=orders;this.access=access;}
++    private final ReviewRepository reviews;
++    public OrderQueryService(OrderRepository orders,ActorAccess access,ReviewRepository reviews) {this.orders=orders;this.access=access;this.reviews=reviews;}
+     public PageResult<OrderRepository.OwnOrder> mine(SessionUser actor,Integer page,OrderStatus status) {
+         return orders.mine(access.active(actor).id(),PageRequest.of(page,null),status);
+     }
+@@ -23,6 +25,6 @@
+         if(id<=0) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
+         var order=orders.find(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND));
+         if(order.buyerId()!=user.id() && order.sellerId()!=user.id()) throw new BusinessException(ErrorCode.FORBIDDEN);
+-        return new OrderRepository.Detail(orders.ownView(id,user.id()),orders.pending(id,user.id()),orders.logs(id));
++        return new OrderRepository.Detail(orders.ownView(id,user.id()),orders.pending(id,user.id()),orders.logs(id),reviews.forOrder(id));
+     }
+ }
+--- a/src/main/java/com/campus/market/module/trade/service/ReviewService.java
++++ b/src/main/java/com/campus/market/module/trade/service/ReviewService.java
+@@ -0,0 +1,92 @@
++package com.campus.market.module.trade.service;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++import org.springframework.dao.DuplicateKeyException;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.common.page.*;
++import com.campus.market.common.status.OrderStatus;
++import com.campus.market.module.trade.repository.*;
++
++@Service
++public class ReviewService {
++    private final TradeStateService states;
++    private final ReviewRepository reviews;
++    private final TradeRepository products;
++    private final OrderRepository orders;
++    private final TradeModerationRepository moderation;
++    private final ActorAccess access;
++    public ReviewService(TradeStateService states,ReviewRepository reviews,TradeRepository products,
++            OrderRepository orders,TradeModerationRepository moderation,ActorAccess access) {
++        this.states=states;this.reviews=reviews;this.products=products;this.orders=orders;this.moderation=moderation;this.access=access;
++    }
++    public record Created(long reviewId) {}
++    public record SellerOverview(long sellerId,String sellerNickname,ReviewRepository.Summary summary) {}
++    public record SellerPage(SellerOverview seller,PageResult<ReviewRepository.PublicReview> reviews) {}
++    @Transactional(rollbackFor=Exception.class)
++    public Created create(SessionUser actor,long orderId,Integer score,String value) {
++        String content=TradeStateService.reason(value);
++        if(score==null || score<1 || score>5) throw fail(ErrorCode.INVALID_ARGUMENT);
++        var locked=states.lockOrder(actor,orderId);var order=locked.order();
++        if(actor.id()!=order.buyerId()) throw fail(ErrorCode.FORBIDDEN);
++        if(order.status()!=OrderStatus.COMPLETED) throw fail(ErrorCode.STATE_CONFLICT);
++        try {
++            long id=reviews.insert(orderId,actor.id(),score,content);
++            if(orders.log(orderId,actor.id(),"CREATE_REVIEW",order.status(),order.status(),null)!=1) throw fail(ErrorCode.STATE_CONFLICT);
++            return new Created(id);
++        } catch(DuplicateKeyException failure) {throw fail(ErrorCode.STATE_CONFLICT);}
++    }
++    @Transactional(readOnly=true)
++    public PageResult<ReviewRepository.OwnReview> mine(SessionUser actor,Integer page) {
++        return reviews.mine(access.active(actor).id(),PageRequest.of(page,null));
++    }
++    @Transactional(readOnly=true)
++    public PageResult<ReviewRepository.PublicReview> publicForSeller(long id,Integer page) {
++        if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        if(!reviews.sellerExists(id)) throw fail(ErrorCode.NOT_FOUND);
++        return reviews.publicForSeller(id,PageRequest.of(page,null));
++    }
++    @Transactional(readOnly=true)
++    public java.util.Optional<SellerOverview> publicOverview(long id) {
++        if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        return reviews.sellerNickname(id).map(name->new SellerOverview(id,name,reviews.publicSummary(id)));
++    }
++    @Transactional(readOnly=true)
++    public SellerPage sellerPage(long id,Integer page) {
++        var paging=PageRequest.of(page,null);
++        var seller=publicOverview(id).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        return new SellerPage(seller,reviews.publicForSeller(id,paging));
++    }
++    @Transactional(readOnly=true)
++    public PageResult<ReviewRepository.AdminReview> administration(SessionUser actor,String visibility,Long orderId,Integer page) {
++        access.admin(actor);
++        if(!java.util.Set.of("all","visible","hidden").contains(visibility==null?"":visibility) || (orderId!=null && orderId<=0))
++            throw fail(ErrorCode.INVALID_ARGUMENT);
++        return reviews.administration(visibility,orderId,PageRequest.of(page,null));
++    }
++    @Transactional(readOnly=true)
++    public ReviewRepository.Evidence evidence(SessionUser actor,long id) {
++        access.admin(actor);
++        if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        return reviews.evidence(id,false).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++    }
++    @Transactional(rollbackFor=Exception.class)
++    public Created hide(SessionUser actor,long id,String value) {
++        String note=TradeStateService.reason(value);access.admin(actor);
++        if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        var hint=reviews.evidence(id,false).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        products.lockProduct(hint.productId()).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        states.lockAdministrator(actor);
++        orders.lock(hint.orderId()).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        var review=reviews.evidence(id,true).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        if(review.productId()!=hint.productId() || review.orderId()!=hint.orderId()) throw fail(ErrorCode.STATE_CONFLICT);
++        if(!review.hidden()) {
++            if(reviews.hide(id,actor.id(),note)!=1 || moderation.log(review.productId(),review.orderId(),id,actor.id(),"HIDE_REVIEW",note)!=1)
++                throw fail(ErrorCode.STATE_CONFLICT);
++        }
++        return new Created(id);
++    }
++    private static BusinessException fail(ErrorCode code) {return new BusinessException(code);}
++}
+--- a/src/main/java/com/campus/market/module/trade/service/TradeStateService.java
++++ b/src/main/java/com/campus/market/module/trade/service/TradeStateService.java
+@@ -20,6 +20,8 @@
+ import com.campus.market.common.status.ProductTradeStatus;
+ import com.campus.market.module.trade.repository.TradeRepository;
+ import com.campus.market.module.trade.repository.OrderRepository;
++import com.campus.market.module.trade.repository.TradeModerationRepository;
++import java.time.*;
+ import com.campus.market.module.statistics.repository.StatisticsChartRepository;
+ import com.campus.market.module.audit.repository.ProductAuditRepository;
+ 
+@@ -34,12 +36,13 @@
+     private final OrderRepository orders;
+     private final StatisticsChartRepository statistics;
+     private final ProductAuditRepository audits;
++    private final TradeModerationRepository moderation;
+ 
+     public TradeStateService(
+         TradeRepository trades,
+         ActorAccess access,
+         ProductRepository products, ProductImageService images, ProductAuditRepository audits,
+-        OrderRepository orders, StatisticsChartRepository statistics) {
++        OrderRepository orders, StatisticsChartRepository statistics,TradeModerationRepository moderation) {
+         this.trades = trades;
+         this.access = access;
+         this.products = products;
+@@ -47,6 +50,7 @@
+         this.orders = orders;
+         this.statistics = statistics;
+         this.audits = audits;
++        this.moderation=moderation;
+     }
+ 
+     /** C's audit and B's owner operations share the same product lock and state boundary. */
+@@ -125,8 +129,8 @@
+     }
+ 
+     public record ChangeState(long requestId,String status,long orderId,OrderStatus orderStatus) {}
+-    private record Locked(TradeRepository.Product product,OrderRepository.Order order) {}
+-    private Locked lockOrder(SessionUser actor,long orderId) {
++    record Locked(TradeRepository.Product product,OrderRepository.Order order) {}
++    Locked lockOrder(SessionUser actor,long orderId) {
+         if(orderId<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
+         access.active(actor);
+         // The first lookup is only a lock-order hint, never the authorization decision.
+@@ -141,7 +145,7 @@
+             .findFirst().orElseThrow(()->fail(ErrorCode.LOGIN_REQUIRED));
+         return new Locked(product,order);
+     }
+-    private static void linked(Locked locked) {
++    static void linked(Locked locked) {
+         var p=locked.product();
+         if(p.deleted() || p.auditStatus()!=AuditStatus.APPROVED || p.tradeStatus()!=ProductTradeStatus.ORDERED
+                 || !Long.valueOf(locked.order().id()).equals(p.currentOrderId())) throw fail(ErrorCode.STATE_CONFLICT);
+@@ -152,7 +156,7 @@
+     private static void seller(SessionUser actor,OrderRepository.Order order) {
+         if(actor.id()!=order.sellerId()) throw fail(ErrorCode.FORBIDDEN);
+     }
+-    private static String reason(String value) {
++    static String reason(String value) {
+         if(value==null) throw fail(ErrorCode.INVALID_ARGUMENT);
+         String text=value.strip();
+         if(text.isEmpty() || text.length()>300 || text.codePoints().anyMatch(Character::isISOControl))
+@@ -215,7 +219,46 @@
+     }
+ 
+     @Transactional(rollbackFor=Exception.class)
++    public ChangeState requestAppointment(SessionUser actor,long orderId,Long area,OffsetDateTime time,String value) {
++        // Keep pre-building callers and existing appointments compatible.
++        return requestAppointment(actor,orderId,area,null,time,value);
++    }
++
++    @Transactional(rollbackFor=Exception.class)
++    public ChangeState requestAppointment(SessionUser actor,long orderId,Long area,Integer building,OffsetDateTime time,String value) {
++        String note=reason(value);
++        appointmentBuilding(building);
++        LocalDateTime proposed=appointmentTime(area,time);
++        var locked=lockOrder(actor,orderId);var order=locked.order();
++        if(order.status()!=OrderStatus.WAITING_HANDOVER) throw fail(ErrorCode.STATE_CONFLICT);
++        linked(locked);
++        if(orders.hasPendingChange(orderId)) throw fail(ErrorCode.STATE_CONFLICT);
++        if(!orders.lockEnabledArea(area)) throw fail(ErrorCode.INVALID_ARGUMENT);
++        // Validate again after all potentially blocking locks.
++        appointmentTime(area,time);
++        try {
++            long id=orders.insertAppointment(orderId,actor.id(),note,area,building,proposed);
++            requireOne(orders.log(orderId,actor.id(),"REQUEST_APPOINTMENT",order.status(),order.status(),note));
++            return new ChangeState(id,"PENDING",orderId,order.status());
++        } catch(DuplicateKeyException failure) {throw fail(ErrorCode.STATE_CONFLICT);}
++    }
++    private static LocalDateTime appointmentTime(Long area,OffsetDateTime time) {
++        if(area==null || area<=0 || time==null || time.getNano()!=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        LocalDateTime local=time.withOffsetSameInstant(ZoneOffset.ofHours(8)).toLocalDateTime();
++        if(!local.isAfter(LocalDateTime.now(ZoneOffset.ofHours(8)))) throw fail(ErrorCode.INVALID_ARGUMENT);
++        return local;
++    }
++    private static void appointmentBuilding(Integer building) {
++        if(building!=null && (building<1 || building>15)) throw fail(ErrorCode.INVALID_ARGUMENT);
++    }
++
++    @Transactional(rollbackFor=Exception.class)
+     public ChangeState respondCancellation(SessionUser actor,long requestId,boolean accept) {
++        return respondChange(actor,requestId,accept);
++    }
++
++    @Transactional(rollbackFor=Exception.class)
++    public ChangeState respondChange(SessionUser actor,long requestId,boolean accept) {
+         if(requestId<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
+         access.active(actor);
+         var hint=orders.findChange(requestId).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
+@@ -223,22 +266,30 @@
+         var change=orders.lockChange(requestId).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
+         if(change.orderId()!=order.id()) throw fail(ErrorCode.STATE_CONFLICT);
+         if(change.requesterId()==actor.id()) throw fail(ErrorCode.FORBIDDEN);
+-        if(!"CANCELLATION".equals(change.kind())) throw fail(ErrorCode.INVALID_ARGUMENT);
++        boolean cancellation="CANCELLATION".equals(change.kind());
++        if(!cancellation && !"APPOINTMENT".equals(change.kind())) throw fail(ErrorCode.INVALID_ARGUMENT);
+         String target=accept?"ACCEPTED":"REJECTED";
+         if(change.status().equals(target))
+             return new ChangeState(requestId,target,order.id(),order.status());
+         if(!"PENDING".equals(change.status()) || order.status()!=OrderStatus.WAITING_HANDOVER)
+             throw fail(ErrorCode.STATE_CONFLICT);
+         linked(locked);
++        if(accept && !cancellation) {
++            appointmentBuilding(change.proposedBuilding());
++            if(!orders.lockEnabledArea(change.proposedAreaId())) throw fail(ErrorCode.INVALID_ARGUMENT);
++            var time=appointmentTime(change.proposedAreaId(),change.proposedTime().atOffset(ZoneOffset.ofHours(8)));
++            requireOne(orders.appointment(order.id(),change.proposedAreaId(),change.proposedBuilding(),time));
++        }
+         requireOne(orders.respond(requestId,actor.id(),target));
+         OrderStatus result=order.status();
+-        if(accept) {
++        if(accept && cancellation) {
+             requireOne(trades.releaseOrder(order.productId(),order.id()));
+             result=OrderStatus.CANCELLED;
+             requireOne(orders.transition(order.id(),order.status(),result));
+             orders.voidPending(order.id());
+         }
+-        requireOne(orders.log(order.id(),actor.id(),accept?"ACCEPT_CANCELLATION":"REJECT_CANCELLATION",
++        String action=(accept?"ACCEPT_":"REJECT_")+(cancellation?"CANCELLATION":"APPOINTMENT");
++        requireOne(orders.log(order.id(),actor.id(),action,
+             order.status(),result,change.reason()));
+         return new ChangeState(requestId,target,order.id(),result);
+     }
+@@ -259,6 +310,47 @@
+         return new State(orderId,order.productId(),OrderStatus.COMPLETED);
+     }
+ 
++    SessionUser lockAdministrator(SessionUser actor) {
++        access.admin(actor);
++        var current=trades.lockEnabledParticipants(actor.id(),actor.id()).stream()
++            .filter(p->p.credentialVersion()==actor.credentialVersion()).findFirst()
++            .orElseThrow(()->fail(ErrorCode.LOGIN_REQUIRED));
++        if(current.role()!=com.campus.market.common.status.Role.ADMIN) throw fail(ErrorCode.FORBIDDEN);
++        return current;
++    }
++    public record ModerationState(long productId,AuditStatus auditStatus,ProductTradeStatus tradeStatus,Long closedOrderId) {}
++
++    /** C后台与B测试共用：下架、管理关单、作废变更和两类日志原子提交。 */
++    @Transactional(rollbackFor=Exception.class)
++    public ModerationState forceOffShelf(SessionUser actor,long productId,String value) {
++        String note=reason(value);
++        if(productId<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        access.admin(actor);
++        var product=trades.lockProduct(productId).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        lockAdministrator(actor);requireExisting(product);
++        var active=orders.activeForUpdate(productId);
++        if(active.size()>1) throw fail(ErrorCode.STATE_CONFLICT);
++        OrderRepository.Order order=active.isEmpty()?null:active.getFirst();
++        if(order==null && (product.currentOrderId()!=null || product.tradeStatus()==ProductTradeStatus.ORDERED))
++            throw fail(ErrorCode.STATE_CONFLICT);
++        if(order!=null && (!Long.valueOf(order.id()).equals(product.currentOrderId())
++                || product.tradeStatus()!=ProductTradeStatus.ORDERED || order.sellerId()!=product.sellerId()))
++            throw fail(ErrorCode.STATE_CONFLICT);
++        boolean sold=product.tradeStatus()==ProductTradeStatus.SOLD;
++        if(product.auditStatus()==AuditStatus.BLOCKED && order==null)
++            return new ModerationState(productId,AuditStatus.BLOCKED,product.tradeStatus(),null);
++        Long closed=null;
++        if(order!=null) {
++            closed=order.id();
++            requireOne(orders.transition(order.id(),order.status(),OrderStatus.ADMIN_CLOSED));
++            orders.voidPending(order.id());
++            requireOne(orders.log(order.id(),actor.id(),"ADMIN_CLOSE_ORDER",order.status(),OrderStatus.ADMIN_CLOSED,note));
++        }
++        requireOne(moderation.blockProduct(productId,actor.id(),note,sold));
++        requireOne(moderation.log(productId,closed,null,actor.id(),"FORCE_OFF_SHELF",note));
++        return new ModerationState(productId,AuditStatus.BLOCKED,sold?ProductTradeStatus.SOLD:ProductTradeStatus.OFF_SHELF,closed);
++    }
++
+     public record ProductState(long productId,AuditStatus auditStatus,ProductTradeStatus tradeStatus,boolean deleted) {}
+ 
+     @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
+--- a/src/main/resources/db/migration/V011__b_trade_moderation_audit.sql
++++ b/src/main/resources/db/migration/V011__b_trade_moderation_audit.sql
+@@ -0,0 +1,18 @@
++-- B4/B6管理处置审计。与商品、订单、评价变更使用同一事务。
++CREATE TABLE trade_moderation_logs (
++    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
++    product_id BIGINT NOT NULL,
++    order_id BIGINT NULL,
++    review_id BIGINT NULL,
++    actor_id BIGINT NOT NULL,
++    action VARCHAR(32) NOT NULL,
++    reason VARCHAR(300) NOT NULL,
++    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
++    CONSTRAINT fk_trade_moderation_product FOREIGN KEY(product_id) REFERENCES products(id),
++    CONSTRAINT fk_trade_moderation_order FOREIGN KEY(order_id) REFERENCES orders(id),
++    CONSTRAINT fk_trade_moderation_review FOREIGN KEY(review_id) REFERENCES reviews(id),
++    CONSTRAINT fk_trade_moderation_actor FOREIGN KEY(actor_id) REFERENCES users(id),
++    CONSTRAINT ck_trade_moderation_action CHECK(action IN ('FORCE_OFF_SHELF','HIDE_REVIEW')),
++    CONSTRAINT ck_trade_moderation_reason CHECK(CHAR_LENGTH(TRIM(reason)) BETWEEN 1 AND 300),
++    INDEX ix_trade_moderation_product(product_id,id)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+--- a/src/main/resources/db/migration/V012__appointment_building.sql
++++ b/src/main/resources/db/migration/V012__appointment_building.sql
+@@ -0,0 +1,13 @@
++-- 旧预约保留空楼栋；新增预约可随区域和时间一起协商楼栋。
++ALTER TABLE orders
++    ADD COLUMN meeting_building TINYINT NULL AFTER meeting_area_id,
++    ADD CONSTRAINT ck_orders_building CHECK (
++        meeting_building IS NULL OR
++        (meeting_building BETWEEN 1 AND 15 AND meeting_area_id IS NOT NULL AND meeting_time IS NOT NULL)
++    );
++
++ALTER TABLE order_change_requests
++    ADD COLUMN proposed_building TINYINT NULL AFTER proposed_area_id,
++    ADD CONSTRAINT ck_changes_building CHECK (
++        proposed_building IS NULL OR (kind='APPOINTMENT' AND proposed_building BETWEEN 1 AND 15)
++    );
+--- a/src/main/resources/db/migration/V013__product_building.sql
++++ b/src/main/resources/db/migration/V013__product_building.sql
+@@ -0,0 +1,4 @@
++-- 旧商品未填写的楼栋保留为空，不推测历史地点。
++ALTER TABLE products
++    ADD COLUMN building_number TINYINT NULL AFTER area_id,
++    ADD CONSTRAINT ck_products_building CHECK (building_number IS NULL OR building_number BETWEEN 1 AND 15);
+--- a/src/main/resources/db/preview/schema.sql
++++ b/src/main/resources/db/preview/schema.sql
+@@ -32,6 +32,7 @@
+     category_id BIGINT NOT NULL REFERENCES categories(id),
+     area_id BIGINT NOT NULL REFERENCES meeting_areas(id),
+     price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
++    building_number TINYINT CHECK (building_number IS NULL OR building_number BETWEEN 1 AND 15),
+     condition_text VARCHAR(40) NOT NULL DEFAULT '成色见描述',
+     description TEXT NOT NULL,
+     image_path VARCHAR(500),
+@@ -120,6 +121,7 @@
+     price_snapshot DECIMAL(10,2) NOT NULL,
+     status VARCHAR(24) NOT NULL DEFAULT 'PENDING_CONFIRMATION',
+     meeting_area_id BIGINT REFERENCES meeting_areas(id),
++    meeting_building TINYINT,
+     meeting_time TIMESTAMP,
+     completed_at TIMESTAMP,
+     ended_at TIMESTAMP,
+@@ -146,6 +148,10 @@
+                                          ),
+     CONSTRAINT ck_orders_meeting CHECK (
+ (meeting_area_id IS NULL) = (meeting_time IS NULL)
++    ),
++    CONSTRAINT ck_orders_building CHECK (
++        meeting_building IS NULL OR
++        (meeting_building BETWEEN 1 AND 15 AND meeting_area_id IS NOT NULL AND meeting_time IS NOT NULL)
+     ),
+     CONSTRAINT uk_orders_active_product UNIQUE (active_product_id)
+     );
+@@ -183,6 +189,7 @@
+     status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+     reason VARCHAR(300),
+     proposed_area_id BIGINT REFERENCES meeting_areas(id),
++    proposed_building TINYINT,
+     proposed_time TIMESTAMP,
+     responded_by BIGINT REFERENCES users(id),
+     responded_at TIMESTAMP,
+@@ -209,6 +216,9 @@
+     AND proposed_time IS NOT NULL
+ )
+     ),
++    CONSTRAINT ck_changes_building CHECK (
++        proposed_building IS NULL OR (kind='APPOINTMENT' AND proposed_building BETWEEN 1 AND 15)
++    ),
+     CONSTRAINT uk_changes_pending UNIQUE (pending_order_id)
+     );
+ 
+@@ -257,3 +267,15 @@
+ 
+ CREATE INDEX IF NOT EXISTS ix_products_owner_active ON products(seller_id,deleted_at,created_at,id);
+ 
++CREATE TABLE IF NOT EXISTS trade_moderation_logs (
++    id BIGINT AUTO_INCREMENT PRIMARY KEY,
++    product_id BIGINT NOT NULL REFERENCES products(id),
++    order_id BIGINT REFERENCES orders(id),
++    review_id BIGINT REFERENCES reviews(id),
++    actor_id BIGINT NOT NULL REFERENCES users(id),
++    action VARCHAR(32) NOT NULL CHECK(action IN ('FORCE_OFF_SHELF','HIDE_REVIEW')),
++    reason VARCHAR(300) NOT NULL CHECK(CHAR_LENGTH(TRIM(reason)) BETWEEN 1 AND 300),
++    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
++);
++CREATE INDEX IF NOT EXISTS ix_trade_moderation_product ON trade_moderation_logs(product_id,id);
++
+--- a/src/main/resources/templates/home.html
++++ b/src/main/resources/templates/home.html
+@@ -47,7 +47,7 @@
+               <div class="product-image"><img th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="480" height="360" loading="lazy" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"><span class="condition-tag" th:text="${product.conditionText}">成色见描述</span></div>
+               <span class="product-title" th:text="${product.title}">校园好物</span>
+             </a>
+-            <div class="product-meta"><span class="product-price"><small>¥</small><span th:text="${product.price}">18.00</span></span><span class="product-location"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg><span th:text="${product.areaName}">校园区域</span></span></div>
++            <div class="product-meta"><span class="product-price"><small>¥</small><span th:text="${product.price}">18.00</span></span><span class="product-location"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg><span th:text="${product.areaName}">校园区域</span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></span></div>
+             <div class="card-caption"><span th:text="${product.categoryName}">分类</span><span th:text="${product.favoriteCount} + ' 人收藏'">0 人收藏</span></div>
+           </article>
+         </div>
+--- a/src/main/resources/templates/order/contact.html
++++ b/src/main/resources/templates/order/contact.html
+@@ -0,0 +1,11 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/order/{id}(id=${contact.orderId})}">← 返回订单</a>
++  <h1>交接联系方式</h1><article class="my-wanted-card">
++    <p>对方昵称：<span th:text="${contact.counterpartyNickname}"></span></p>
++    <p th:if="${contact.contact != null}" th:text="${contact.contact}"></p>
++    <p th:if="${contact.contact == null}">对方尚未填写联系方式，请由对方在个人资料中补充。</p>
++    <p>联系方式仅供本次线下交接使用。订单结束、商品被管理下架或任一账号停用后，平台不再开放查询。</p>
++  </article>
++</section></body></html>
+--- a/src/main/resources/templates/order/detail.html
++++ b/src/main/resources/templates/order/detail.html
+@@ -8,12 +8,16 @@
+     <strong class="budget" th:text="'¥' + ${order.priceSnapshot}"></strong></div>
+   <article class="my-wanted-card">
+     <p>买家：<span th:text="${order.buyerNickname}"></span> · 卖家：<span th:text="${order.sellerNickname}"></span></p>
++    <p>商品发布地点：<span th:text="${order.productAreaName}"></span><span th:if="${order.productBuilding != null}" th:text="${order.productBuilding + '栋'}"></span></p>
+     <p>申请时间：<time th:text="${#temporals.format(order.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+     <p th:if="${order.completedAt != null}">完成时间：<time th:text="${#temporals.format(order.completedAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+     <p class="intro">标题和价格为申请购买时的交易快照。交易采用线下交接，平台不收取线上款项。</p>
++    <p th:if="${order.meetingTime != null}">当前有效预约：<span th:text="${order.meetingAreaName}"></span><span th:if="${order.meetingBuilding != null}" th:text="${order.meetingBuilding + '栋'}"></span>，
++      <time th:text="${#temporals.format(order.meetingTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+   </article>
+   <article class="my-wanted-card" th:if="${order.status.name() == 'PENDING_CONFIRMATION'}">
+     <h2>等待卖家确认</h2>
++    <p>卖家接受购买申请后，双方可预约交接区域、楼栋与时间。</p>
+     <div th:if="${order.partyRole == 'SELLER'}">
+       <form method="post" th:action="@{/order/{id}/accept(id=${order.id})}"><button class="button" type="submit">接受购买申请</button></form>
+       <form method="post" th:action="@{/order/{id}/reject(id=${order.id})}">
+@@ -28,6 +32,7 @@
+   </article>
+   <article class="my-wanted-card" th:if="${order.status.name() == 'WAITING_HANDOVER'}">
+     <h2>待线下交接</h2>
++    <p><a class="button button-outline" th:href="@{/order/{id}/contact(id=${order.id})}">查看对方联系方式</a></p>
+     <p>此阶段取消需要另一方确认。提出申请后，商品仍由本订单占用。</p>
+     <form th:if="${order.partyRole == 'BUYER'}" method="post" th:action="@{/order/{id}/complete(id=${order.id})}">
+       <label><input type="checkbox" required> 我已收到商品，确认本次交易完成</label>
+@@ -37,14 +42,39 @@
+       <label for="change-reason">协商取消原因</label><input id="change-reason" name="reason" maxlength="300" required placeholder="请填写原因，最多300字">
+       <button class="button button-outline" type="submit">申请协商取消</button>
+     </form>
++    <form th:if="${change == null}" method="post" th:action="@{/order/{id}/appointment(id=${order.id})}">
++      <h3>预约或调整交接</h3><p>对方同意前，原有预约保持有效。时间均按北京时间填写。</p>
++      <label for="appointment-area">交接区域</label>
++      <select id="appointment-area" name="areaId" required><option value="">请选择</option>
++        <option th:each="area : ${areas}" th:value="${area.id}" th:text="${area.name}" th:selected="${appointmentAreaId == area.id}"></option></select>
++      <label for="appointment-building">交接楼栋</label>
++      <select id="appointment-building" name="building" required><option value="">请选择楼栋</option>
++        <option th:each="building : ${#numbers.sequence(1,15)}" th:value="${building}" th:text="${building + '栋'}" th:selected="${appointmentBuilding == building}"></option></select>
++      <label for="appointment-time">交接时间</label><input id="appointment-time" type="datetime-local" name="meetingTime" step="1" required>
++      <label for="appointment-reason">预约说明</label><input id="appointment-reason" name="reason" maxlength="300" required>
++      <button class="button button-outline" type="submit">提交预约，等待对方确认</button>
++    </form>
+     <div th:if="${change != null}">
+-      <h3>待确认的取消申请</h3><p th:text="${change.reason}"></p>
++      <h3 th:text="${change.kind == 'CANCELLATION' ? '待确认的取消申请' : '待确认的交接预约'}"></h3><p th:text="${change.reason}"></p>
++      <p th:if="${change.kind == 'APPOINTMENT'}"><span th:text="${change.proposedAreaName}"></span><span th:if="${change.proposedBuilding != null}" th:text="${change.proposedBuilding + '栋'}"></span>，
++        <time th:text="${#temporals.format(change.proposedTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+       <p th:if="${change.requestedByMe}">你已提出申请，正在等待另一方确认。</p>
+       <div class="inline-actions" th:if="${!change.requestedByMe}">
+-        <form method="post" th:action="@{/order-changes/{id}/accept(id=${change.requestId})}"><button class="button button-outline" type="submit">同意取消</button></form>
+-        <form method="post" th:action="@{/order-changes/{id}/reject(id=${change.requestId})}"><button class="button button-outline" type="submit">继续交易，拒绝取消</button></form>
++        <form method="post" th:action="@{/order-changes/{id}/accept(id=${change.requestId})}"><button class="button button-outline" type="submit" th:text="${change.kind == 'CANCELLATION' ? '同意取消' : '同意预约'}"></button></form>
++        <form method="post" th:action="@{/order-changes/{id}/reject(id=${change.requestId})}"><button class="button button-outline" type="submit" th:text="${change.kind == 'CANCELLATION' ? '继续交易，拒绝取消' : '拒绝本次预约'}"></button></form>
+       </div>
+     </div>
++  </article>
++  <article class="my-wanted-card" th:if="${order.status.name() == 'COMPLETED'}"><h2>交易评价</h2>
++    <form th:if="${order.partyRole == 'BUYER' and review == null}" method="post" th:action="@{/order/{id}/review(id=${order.id})}">
++      <label for="review-score">评分</label><select id="review-score" name="score" required>
++        <option value="">请选择</option><option value="5">5分</option><option value="4">4分</option><option value="3">3分</option><option value="2">2分</option><option value="1">1分</option></select>
++      <label for="review-content">评价内容</label><textarea id="review-content" name="content" maxlength="300" required></textarea>
++      <p>每笔订单只能提交一次评价，请如实填写，勿写入联系方式。</p><button class="button" type="submit">提交评价</button>
++    </form>
++    <div th:if="${review != null}"><p th:text="'评分：' + ${review.score} + '分'"></p>
++      <p th:if="${!review.hidden}" th:text="${review.content}"></p><p th:if="${review.hidden}">该评价已被管理员屏蔽。</p></div>
++    <p th:if="${order.partyRole == 'SELLER' and review == null}">等待买家评价。</p>
+   </article>
+   <article class="my-wanted-card"><h2>订单记录</h2>
+     <ol><li th:each="log : ${detail.logs}"><strong th:text="${log.actionLabel}"></strong>
+--- a/src/main/resources/templates/product/detail.html
++++ b/src/main/resources/templates/product/detail.html
+@@ -15,8 +15,13 @@
+     </div>
+     <div class="detail-copy"><p class="eyebrow" th:text="${product.categoryName}">校园好物</p><h1 th:text="${product.title}"></h1>
+       <div class="product-price"><small>¥</small><span th:text="${product.price}"></span></div>
+-      <dl class="product-facts"><div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div><div><dt>校园区域</dt><dd th:text="${product.areaName}"></dd></div><div><dt>发布者</dt><dd th:text="${product.sellerNickname}"></dd></div><div><dt>发布时间</dt><dd><time th:datetime="${product.publishedAt}" th:text="${#temporals.format(product.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></dd></div><div><dt>收藏人数</dt><dd th:text="${product.favoriteCount}"></dd></div></dl>
++      <dl class="product-facts"><div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div><div><dt>校园区域</dt><dd><span th:text="${product.areaName}"></span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></dd></div><div><dt>发布者</dt><dd th:text="${product.sellerNickname}"></dd></div><div><dt>发布时间</dt><dd><time th:datetime="${product.publishedAt}" th:text="${#temporals.format(product.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></dd></div><div><dt>收藏人数</dt><dd th:text="${product.favoriteCount}"></dd></div></dl>
+       <p class="detail-status">审核通过 · 在售</p>
++      <div th:if="${sellerReview != null}" class="seller-review-overview">
++        <p th:if="${sellerReview.summary.count > 0}">卖家公开评价：<span th:text="${sellerReview.summary.count}"></span>条，平均<span th:text="${sellerReview.summary.averageScore}"></span>分</p>
++        <p th:if="${sellerReview.summary.count == 0}">卖家暂无公开交易评价。</p>
++        <a class="text-link" th:href="@{/seller/{id}/reviews(id=${sellerReview.sellerId})}">查看卖家交易评价</a>
++      </div>
+       <div class="detail-actions"><a th:if="${currentUser == null}" class="button button-outline" th:href="@{/login(required=true)}">登录后收藏</a><form th:if="${currentUser != null and !favorited}" th:action="@{/favorites/{id}/add(id=${product.id})}" method="post"><button type="submit" class="button"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>收藏好物</button></form><form th:if="${currentUser != null and favorited}" th:action="@{/favorites/{id}/remove(id=${product.id})}" method="post"><button type="submit" class="button button-outline">已收藏 · 取消收藏</button></form><a class="text-link" th:href="@{/user/favorites}">我的收藏</a></div>
+       <div class="purchase-entry">
+         <p th:if="${purchase.ownProduct}" class="detail-hint">这是你发布的商品。</p>
+--- a/src/main/resources/templates/product/form.html
++++ b/src/main/resources/templates/product/form.html
+@@ -15,15 +15,19 @@
+       <div class="form-field"><label for="product-title">商品标题 *</label>
+         <input id="product-title" name="title" maxlength="120" required placeholder="例如：高等数学第八版教材" th:value="${productForm.title}">
+         <p th:replace="~{fragments/forms :: fieldError('title')}"></p></div>
+-      <div class="wanted-form-row">
+-        <div class="form-field"><label for="product-category">商品分类 *</label>
++      <div class="form-field"><label for="product-category">商品分类 *</label>
+           <select id="product-category" name="categoryId" required><option value="">请选择分类</option>
+             <option th:each="entry : ${dictionaries.categories}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${productForm.categoryId == entry.id}"></option></select>
+           <p th:replace="~{fragments/forms :: fieldError('categoryId')}"></p></div>
++      <div class="wanted-form-row">
+         <div class="form-field"><label for="product-area">校园区域 *</label>
+           <select id="product-area" name="areaId" required><option value="">请选择区域</option>
+             <option th:each="entry : ${dictionaries.areas}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${productForm.areaId == entry.id}"></option></select>
+           <p th:replace="~{fragments/forms :: fieldError('areaId')}"></p></div>
++        <div class="form-field"><label for="product-building">楼栋 *</label>
++          <select id="product-building" name="building" required><option value="">请选择楼栋</option>
++            <option th:each="building : ${#numbers.sequence(1,15)}" th:value="${building}" th:text="${building + '栋'}" th:selected="${productForm.building == building}"></option></select>
++          <p th:replace="~{fragments/forms :: fieldError('building')}"></p></div>
+       </div>
+       <div class="form-field"><label for="product-price">价格（元）*</label>
+         <input id="product-price" name="price" type="number" min="0" max="99999999.99" step="0.01" required th:value="${productForm.price}">
+--- a/src/main/resources/templates/product/mine.html
++++ b/src/main/resources/templates/product/mine.html
+@@ -23,7 +23,7 @@
+       <div class="product-image"><img th:src="${item.imageUrl}" th:alt="${item.title}" width="160" height="120" style="display:block;width:160px;height:120px;max-width:100%;object-fit:cover;border-radius:10px" data-image-fallback></div>
+       <h2 th:text="${item.title}"></h2>
+       <div class="wanted-meta">
+-        <span th:text="${item.categoryName} + ' · ' + ${item.areaName}"></span>
++        <span th:text="${item.categoryName} + ' · ' + ${item.areaName}"></span><span th:if="${item.building != null}" th:text="${item.building + '栋'}"></span>
+         <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm')}"></time>
+       </div>
+       <div class="inline-actions">
+--- a/src/main/resources/templates/review/mine.html
++++ b/src/main/resources/templates/review/mine.html
+@@ -0,0 +1,15 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
++  <h1>我的评价</h1><p>查看本人已完成交易的评价记录。</p>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>还没有评价</h2><p>买家完成交易后，可在订单详情提交评价。</p>
++    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <h2><a th:href="@{/order/{id}(id=${item.orderId})}" th:text="${item.titleSnapshot}"></a></h2>
++    <p th:text="'评分：' + ${item.score} + '分'"></p>
++    <p th:if="${!item.hidden}" th:text="${item.content}"></p><p th:if="${item.hidden}">该评价已被管理员屏蔽。</p>
++    <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/review/seller.html
++++ b/src/main/resources/templates/review/seller.html
+@@ -0,0 +1,16 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/product/list}">← 返回商品列表</a>
++  <div class="collection-heading"><div><p class="eyebrow">SELLER REVIEWS</p><h1><span th:text="${seller.sellerNickname}"></span>的交易评价</h1>
++    <p th:if="${seller.summary.count > 0}">公开评价<span th:text="${seller.summary.count}"></span>条，平均<span th:text="${seller.summary.averageScore}"></span>分</p>
++    <p class="intro">仅展示符合公开条件的已完成交易评价。</p></div></div>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>这一页暂无公开评价</h2>
++    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <div class="wanted-card-top"><strong th:text="${item.score + '分'}"></strong><span th:text="${item.authorNickname}"></span>
++      <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm')}"></time></div>
++    <p class="plain-content" th:text="${item.content}"></p>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/trade-admin/product.html
++++ b/src/main/resources/templates/trade-admin/product.html
+@@ -0,0 +1,18 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page"><h1>商品交易管理</h1>
++  <article class="my-wanted-card"><h2 th:text="${product.title}"></h2>
++    <p>商品编号：<span th:text="${product.productId}"></span></p>
++    <p>审核状态：<span th:text="${product.auditStatus}"></span>；交易状态：<span th:text="${product.tradeStatus}"></span></p>
++    <p th:if="${product.currentOrderId != null}">当前占用订单：<span th:text="${product.currentOrderId}"></span></p>
++    <p>处置会屏蔽商品并关闭未完成订单。已完成订单、成交时间及评价原始记录保留。</p>
++    <form th:if="${product.auditStatus != 'BLOCKED'}" method="post" th:action="@{/admin/trade/products/{id}/force-off-shelf(id=${product.productId})}">
++      <label for="moderation-reason">处置原因</label><input id="moderation-reason" name="reason" maxlength="300" required>
++      <button class="button" type="submit">强制下架并处置订单</button>
++    </form>
++    <p th:if="${product.auditStatus == 'BLOCKED'}">商品已处于管理屏蔽状态。</p>
++  </article>
++  <article class="my-wanted-card"><h2>管理处置记录</h2><ol><li th:each="entry : ${history}">
++    <span th:text="${entry.action}"></span><time th:text="${#temporals.format(entry.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
++    <p th:text="${entry.reason}"></p></li></ol></article>
++</section></body></html>
+--- a/src/main/resources/templates/trade-admin/review.html
++++ b/src/main/resources/templates/trade-admin/review.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page"><a class="breadcrumb-link" th:href="@{/admin/trade/reviews}">← 返回评价列表</a><h1>评价管理</h1><article class="my-wanted-card">
++  <p>评价编号：<span th:text="${review.reviewId}"></span>；订单编号：<span th:text="${review.orderId}"></span></p>
++  <p th:text="'评分：' + ${review.score} + '分'"></p><h2>原始评价证据</h2><p th:text="${review.content}"></p>
++  <p th:if="${review.hidden}">该评价已屏蔽。原因：<span th:text="${review.hiddenReason}"></span></p>
++  <p><a class="text-link" th:href="@{/admin/trade/products/{id}(id=${review.productId})}">查看商品处置</a></p>
++  <form th:if="${!review.hidden}" method="post" th:action="@{/admin/trade/reviews/{id}/hide(id=${review.reviewId})}">
++    <label for="hide-reason">屏蔽原因</label><input id="hide-reason" name="reason" maxlength="300" required>
++    <button class="button" type="submit">屏蔽评价并保留证据</button>
++  </form>
++</article></section></body></html>
+--- a/src/main/resources/templates/trade-admin/reviews.html
++++ b/src/main/resources/templates/trade-admin/reviews.html
+@@ -0,0 +1,25 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
++  <div class="collection-heading"><div><p class="eyebrow">REVIEW MANAGEMENT</p><h1>评价管理</h1>
++    <p class="intro">筛选评价后查看原文证据，屏蔽时需填写原因。</p></div></div>
++  <form method="get" th:action="@{/admin/trade/reviews}" class="account-form wanted-form">
++    <div class="wanted-form-row"><div class="form-field"><label for="review-visibility">显示状态</label>
++      <select id="review-visibility" name="visibility"><option value="all" th:selected="${visibility == 'all'}">全部评价</option>
++        <option value="visible" th:selected="${visibility == 'visible'}">未屏蔽</option><option value="hidden" th:selected="${visibility == 'hidden'}">已屏蔽</option></select></div>
++      <div class="form-field"><label for="review-order">订单编号（选填）</label><input id="review-order" name="orderId" type="number" min="1" step="1" th:value="${orderId}"></div></div>
++    <div class="inline-actions"><button class="button" type="submit">筛选评价</button><a class="button button-outline" th:href="@{/admin/trade/reviews}">重置筛选</a></div>
++  </form>
++  <p>符合条件：<span th:text="${result.total}"></span>条评价</p>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的评价</h2>
++    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.hidden ? '已屏蔽' : '未屏蔽'}"></span><strong th:text="${item.score + '分'}"></strong></div>
++    <h2 th:text="${item.titleSnapshot}"></h2><p>评价编号：<span th:text="${item.reviewId}"></span>；订单编号：<span th:text="${item.orderId}"></span></p>
++    <p>卖家：<span th:text="${item.sellerNickname}"></span>；评价者：<span th:text="${item.authorNickname}"></span></p>
++    <p>提交时间：<time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
++    <a class="button button-outline" th:href="@{/admin/trade/reviews/{id}(id=${item.reviewId})}">查看原文与处置</a>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/user/center.html
++++ b/src/main/resources/templates/user/center.html
+@@ -8,6 +8,7 @@
+   </div>
+   <div class="member-section-heading"><div><h2>我的校园生活</h2><p>资料、好物与交易记录，从这里开始。</p></div><a th:href="@{/} + '#market'" class="text-link">去逛校园好物 →</a></div>
+   <div class="member-grid">
++    <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/reviews}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>评价管理</h3><p>按订单和显示状态筛选，查看原文并处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a th:if="${canDownloadSource == true}" class="member-entry team-download-entry" href="/team-downloads/"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg></span><div><h3>源码下载</h3><p>获取最新源码包，继续开发各自模块</p><span class="entry-status ready">组内专用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a class="member-entry profile-entry" th:href="@{/user/profile}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span><div><h3>个人资料</h3><p>查看账号，修改昵称和联系方式</p><span class="entry-status ready">可以使用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a class="member-entry" th:each="entry : ${memberSections}" th:href="@{${entry.path}}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use th:href="'#' + ${entry.icon}"/></svg></span><div><h3 th:text="${entry.title}">我的商品</h3><p th:text="${entry.description}">查看本人的记录</p><span class="entry-status" th:classappend="${memberAvailability[entry.slug] ? 'ready' : ''}" th:text="${memberAvailability[entry.slug] ? '可以使用' : '业务待接入'}"></span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+--- a/src/test/java/com/campus/market/AppointmentBuildingMigrationMySqlTest.java
++++ b/src/test/java/com/campus/market/AppointmentBuildingMigrationMySqlTest.java
+@@ -0,0 +1,61 @@
++package com.campus.market;
++
++import java.sql.*;
++import org.flywaydb.core.Flyway;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import static org.assertj.core.api.Assertions.*;
++
++/** Runs only against a separate disposable schema, never the user's campus_market. */
++@EnabledIfSystemProperty(named="b456.mysql",matches="true")
++class AppointmentBuildingMigrationMySqlTest {
++    @ParameterizedTest @ValueSource(strings={"011","012"})
++    void upgradingPreservesExistingProductsMeetingAndPendingChange(String fromVersion) throws Exception {
++        String host=System.getenv().getOrDefault("DB_HOST","127.0.0.1");
++        String port=System.getenv().getOrDefault("DB_PORT","3307");
++        String user=System.getenv().getOrDefault("DB_USERNAME","root");
++        String password=System.getenv().getOrDefault("DB_PASSWORD","");
++        String server="jdbc:mysql://"+host+":"+port+"/";
++        String schema="campus_market_building_upgrade_"+fromVersion+"_test";
++        try(var c=DriverManager.getConnection(server,user,password);var s=c.createStatement()) {
++            s.execute("DROP DATABASE IF EXISTS "+schema);
++            s.execute("CREATE DATABASE "+schema+" CHARACTER SET utf8mb4");
++        }
++        String url=server+schema+"?connectionTimeZone=Asia/Shanghai";
++        try {
++            Flyway.configure().dataSource(url,user,password).target(fromVersion).load().migrate();
++            try(var c=DriverManager.getConnection(url,user,password);var s=c.createStatement()) {
++                s.executeUpdate("INSERT INTO users(id,account,password_hash,nickname) VALUES(1,'migration_seller','TEST_ONLY','卖家'),(2,'migration_buyer','TEST_ONLY','买家')");
++                s.executeUpdate("INSERT INTO meeting_areas(id,name) VALUES(1,'二期')");
++                s.executeUpdate("INSERT INTO products(id,seller_id,title,category_id,area_id,price,description,audit_status) VALUES(1,1,'升级测试',1,1,12.50,'合成数据','APPROVED')");
++                s.executeUpdate("INSERT INTO orders(id,product_id,buyer_id,seller_id,title_snapshot,price_snapshot,status,meeting_area_id,meeting_time) VALUES(1,1,2,1,'升级测试',12.50,'WAITING_HANDOVER',1,'2030-10-30 17:30:01')");
++                s.executeUpdate("UPDATE products SET current_order_id=1,trade_status='ORDERED' WHERE id=1");
++                s.executeUpdate("INSERT INTO order_change_requests(id,order_id,requester_id,kind,reason,proposed_area_id,proposed_time) VALUES(1,1,1,'APPOINTMENT','旧版改约',1,'2030-10-31 18:00:00')");
++                if(fromVersion.equals("012")) s.executeUpdate("UPDATE orders SET meeting_building=14 WHERE id=1");
++            }
++            var flyway=Flyway.configure().dataSource(url,user,password).load();
++            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(fromVersion.equals("011")?2:1);
++            flyway.validate();
++            try(var c=DriverManager.getConnection(url,user,password);var s=c.createStatement()) {
++                try(var r=s.executeQuery("SELECT meeting_area_id,meeting_building,meeting_time,status FROM orders WHERE id=1")) {
++                    assertThat(r.next()).isTrue();assertThat(r.getLong(1)).isEqualTo(1);
++                    if(fromVersion.equals("012")) assertThat(r.getInt(2)).isEqualTo(14);else assertThat(r.getObject(2)).isNull();
++                    assertThat(r.getObject(3,java.time.LocalDateTime.class)).hasToString("2030-10-30T17:30:01");
++                    assertThat(r.getString(4)).isEqualTo("WAITING_HANDOVER");
++                }
++                try(var r=s.executeQuery("SELECT proposed_building,status FROM order_change_requests WHERE id=1")) {
++                    assertThat(r.next()).isTrue();assertThat(r.getObject(1)).isNull();assertThat(r.getString(2)).isEqualTo("PENDING");
++                }
++                s.executeUpdate("UPDATE orders SET meeting_building=15 WHERE id=1");
++                assertThatThrownBy(()->s.executeUpdate("UPDATE orders SET meeting_building=16 WHERE id=1")).isInstanceOf(SQLException.class);
++                assertThatThrownBy(()->s.executeUpdate("UPDATE order_change_requests SET proposed_building=0 WHERE id=1")).isInstanceOf(SQLException.class);
++                try(var r=s.executeQuery("SELECT building_number FROM products WHERE id=1")) {assertThat(r.next()).isTrue();assertThat(r.getObject(1)).isNull();}
++                s.executeUpdate("UPDATE products SET building_number=15 WHERE id=1");
++                assertThatThrownBy(()->s.executeUpdate("UPDATE products SET building_number=16 WHERE id=1")).isInstanceOf(SQLException.class);
++            }
++        } finally {
++            try(var c=DriverManager.getConnection(server,user,password);var s=c.createStatement()) {s.execute("DROP DATABASE "+schema);}
++        }
++    }
++}
+--- a/src/test/java/com/campus/market/OrderWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/OrderWebIntegrationTest.java
+@@ -41,6 +41,55 @@
+         var session=new MockHttpSession();session.setAttribute(SessionKeys.CURRENT_USER,actor);return session;
+     }
+     long order() {return states.createOrder(BUYER,890010).orderId();}
++    String futureMeeting() {return java.time.LocalDateTime.now(java.time.ZoneOffset.ofHours(8)).plusDays(2).withNano(0).toString();}
++    @Test void appointmentFormOffersFifteenBuildingsAndBothPartiesSeeTheConfirmedBuilding() throws Exception {
++        long id=order();states.acceptOrder(SELLER,id);
++        String html=mvc.perform(get("/order/"+id).session(session(BUYER))).andExpect(status().isOk())
++            .andReturn().getResponse().getContentAsString();
++        var select=java.util.regex.Pattern.compile("<select[^>]*id=\"appointment-building\"[^>]*>.*?</select>",java.util.regex.Pattern.DOTALL).matcher(html);
++        assertThat(select.find()).isTrue();String options=select.group();
++        assertThat(options).contains("name=\"building\"","required","value=\"1\">1栋</option>","value=\"15\">15栋</option>");
++        assertThat(java.util.regex.Pattern.compile("<option\\b").matcher(options).results().count()).isEqualTo(16);
++        mvc.perform(post("/order/"+id+"/appointment").session(session(BUYER)).with(csrf()).contentType("application/x-www-form-urlencoded")
++            .param("areaId","1").param("building","15").param("meetingTime",futureMeeting()).param("reason","楼栋测试"))
++            .andExpect(redirectedUrl("/order/"+id));
++        mvc.perform(get("/order/"+id).session(session(SELLER))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("15栋")));
++        long request=jdbc.queryForObject("SELECT id FROM order_change_requests WHERE order_id=?",Long.class,id);
++        mvc.perform(post("/order-changes/"+request+"/accept").session(session(SELLER)).with(csrf()).contentType("application/x-www-form-urlencoded"))
++            .andExpect(redirectedUrl("/order/"+id));
++        for(var actor:List.of(BUYER,SELLER)) {
++            mvc.perform(get("/api/orders/"+id).session(session(actor))).andExpect(status().isOk())
++                .andExpect(jsonPath("$.data.order.meetingBuilding").value(15));
++            mvc.perform(get("/order/"+id).session(session(actor))).andExpect(status().isOk())
++                .andExpect(content().string(containsString("当前有效预约")))
++                .andExpect(content().string(containsString("15栋")));
++        }
++    }
++    @Test void appointmentFormRejectsMissingInvalidOrRepeatedBuildingValues() throws Exception {
++        long id=order();states.acceptOrder(SELLER,id);
++        for(String[] buildings:new String[][]{{},{""},{"0"},{"16"},{"1.5"},{"1","2"}}) {
++            var request=post("/order/"+id+"/appointment").session(session(BUYER)).with(csrf()).contentType("application/x-www-form-urlencoded")
++                .param("areaId","1").param("meetingTime",futureMeeting()).param("reason","楼栋校验");
++            if(buildings.length>0) request.param("building",buildings);
++            mvc.perform(request).andExpect(status().isBadRequest());
++        }
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_change_requests WHERE order_id=?",Long.class,id)).isZero();
++    }
++    @Test void appointmentApiRequiresIntegerBuildingsAndRejectsBuildingsOnCancellation() throws Exception {
++        long id=order();states.acceptOrder(SELLER,id);
++        String body="{\"kind\":\"APPOINTMENT\",\"reason\":\"楼栋校验\",\"proposedAreaId\":1,\"proposedTime\":\""+futureMeeting()+"+08:00\",\"proposedBuilding\":";
++        for(String value:List.of("0","16","1.5","\"2\"","true","2147483648"))
++            mvc.perform(post("/api/orders/"+id+"/changes").session(session(BUYER)).with(csrf()).contentType("application/json").content(body+value+"}"))
++                .andExpect(status().isBadRequest());
++        mvc.perform(post("/api/orders/"+id+"/changes").session(session(BUYER)).with(csrf()).contentType("application/json")
++            .content("{\"kind\":\"CANCELLATION\",\"reason\":\"取消\",\"proposedBuilding\":2}"))
++            .andExpect(status().isBadRequest());
++        mvc.perform(post("/api/orders/"+id+"/changes").session(session(BUYER)).with(csrf()).contentType("application/json").content(body+"2}"))
++            .andExpect(status().isOk());
++        mvc.perform(get("/api/orders/"+id).session(session(SELLER))).andExpect(status().isOk())
++            .andExpect(jsonPath("$.data.pendingChange.proposedBuilding").value(2));
++    }
+     @Test void realPurchaseAndHtmlAcceptanceAndCompletionWorkTogether() throws Exception {
+         mvc.perform(post("/product/890010/purchase").session(session(BUYER)).with(csrf()).contentType("application/x-www-form-urlencoded"))
+             .andExpect(redirectedUrl("/user/orders"));
+--- a/src/test/java/com/campus/market/ProductBuildingIntegrationTest.java
++++ b/src/test/java/com/campus/market/ProductBuildingIntegrationTest.java
+@@ -0,0 +1,131 @@
++package com.campus.market;
++
++import java.math.BigDecimal;
++import java.time.*;
++import java.util.List;
++import java.util.regex.Pattern;
++import org.junit.jupiter.api.*;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.mock.web.MockHttpSession;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
++import org.springframework.transaction.annotation.Transactional;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.status.Role;
++import com.campus.market.module.product.dto.ProductForm;
++import com.campus.market.module.product.service.ProductService;
++import com.campus.market.module.trade.service.*;
++import static org.assertj.core.api.Assertions.*;
++import static org.hamcrest.Matchers.containsString;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++
++@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:publish_buildings;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
++    "market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@AutoConfigureMockMvc @ActiveProfiles("preview") @Transactional
++class ProductBuildingIntegrationTest {
++    static final SessionUser SELLER=new SessionUser(930001,"楼栋卖家",Role.USER),
++        BUYER=new SessionUser(930002,"楼栋买家",Role.USER),ADMIN=new SessionUser(930003,"楼栋管理员",Role.ADMIN);
++    static final long AREA=930091,OTHER_AREA=930092;
++    @Autowired MockMvc mvc;@Autowired JdbcTemplate jdbc;@Autowired ProductService products;
++    @Autowired TradeStateService states;@Autowired OrderQueryService orders;
++    @BeforeEach void fixtures() {
++        jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role) VALUES(930001,'building_seller','TEST_ONLY','楼栋卖家','USER'),(930002,'building_buyer','TEST_ONLY','楼栋买家','USER'),(930003,'building_admin','TEST_ONLY','楼栋管理员','ADMIN')");
++        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(930091,'一期楼栋验收区'),(930092,'二期楼栋验收区')");
++    }
++    MockHttpSession session(SessionUser actor) {var s=new MockHttpSession();s.setAttribute(SessionKeys.CURRENT_USER,actor);return s;}
++    ProductForm form(Integer building) {
++        var f=new ProductForm();f.setTitle("区域楼栋商品");f.setCategoryId(1L);f.setAreaId(AREA);f.setBuilding(building);
++        f.setPrice(new BigDecimal("12.50"));f.setConditionText("九成新");f.setDescription("楼栋功能合成测试");return f;
++    }
++    long product(Integer building) {return products.create(SELLER,form(building)).productId();}
++    long waiting(int building) {long product=product(building);states.reviewProduct(ADMIN,product,true,"测试通过");long id=states.createOrder(BUYER,product).orderId();states.acceptOrder(SELLER,id);return id;}
++    MockHttpServletRequestBuilder postProduct(String url,String... buildings) {
++        var r=post(url).session(session(SELLER)).with(csrf()).contentType("application/x-www-form-urlencoded")
++            .param("title","发布楼栋教材").param("categoryId","1").param("areaId",Long.toString(AREA))
++            .param("price","12.50").param("conditionText","九成新").param("description","楼栋保存验证");
++        if(buildings.length>0) r.param("building",buildings);return r;
++    }
++    String html(String url,SessionUser actor) throws Exception {return mvc.perform(get(url).session(session(actor))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();}
++    String select(String html,String id) {
++        var match=Pattern.compile("<select[^>]*id=\""+id+"\"[^>]*>.*?</select>",Pattern.DOTALL).matcher(html);
++        assertThat(match.find()).isTrue();return match.group();
++    }
++    void selected(String html,String id,long value) {
++        assertThat(select(html,id)).containsPattern("<option[^>]*value=\""+value+"\"[^>]*selected(?:=\"selected\")?[^>]*>");
++    }
++    @Test void newAndEditFormsOfferAllFifteenBuildingsAfterTheArea() throws Exception {
++        String page=html("/product/new",SELLER),options=select(page,"product-building");
++        assertThat(Pattern.compile("<option\\b").matcher(options).results().count()).isEqualTo(16);
++        assertThat(options).contains("name=\"building\"","required","1栋","15栋");
++        assertThat(page.indexOf("id=\"product-area\"")).isLessThan(page.indexOf("id=\"product-building\""));
++        long id=product(15);selected(html("/product/"+id+"/edit",SELLER),"product-building",15);
++    }
++    @ParameterizedTest @ValueSource(ints={1,15})
++    void htmlPublishingPersistsBoundaryBuildings(int building) throws Exception {
++        mvc.perform(postProduct("/product/create",Integer.toString(building))).andExpect(redirectedUrl("/user/products"));
++        assertThat(jdbc.queryForObject("SELECT building_number FROM products WHERE seller_id=930001",Integer.class)).isEqualTo(building);
++        assertThat(html("/user/products",SELLER)).contains(building+"栋");
++    }
++    @Test void missingInvalidAndDuplicateHtmlBuildingsCannotWrite() throws Exception {
++        for(String[] values:new String[][]{{},{""},{"0"},{"16"},{"1.5"},{"1","2"}})
++            mvc.perform(postProduct("/product/create",values)).andExpect(status().isBadRequest());
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products WHERE seller_id=930001",Integer.class)).isZero();
++    }
++    @Test void validationErrorsKeepTheSelectedBuildingAndEditingSavesIt() throws Exception {
++        var invalid=postProduct("/product/create","15").with(request->{request.setParameter("price","-1");return request;});
++        String page=mvc.perform(invalid).andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
++        selected(page,"product-building",15);
++        long id=product(1);
++        mvc.perform(postProduct("/product/"+id+"/update","15")).andExpect(redirectedUrl("/user/products"));
++        assertThat(products.editForm(SELLER,id).getBuilding()).isEqualTo(15);
++    }
++    @Test void publicDetailsAndListingsExposeTheSavedBuildingWithoutPrivateFields() throws Exception {
++        long id=product(15);states.reviewProduct(ADMIN,id,true,"测试通过");
++        mvc.perform(get("/api/public/products/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.data.building").value(15))
++            .andExpect(jsonPath("$.data.account").doesNotExist()).andExpect(jsonPath("$.data.contact").doesNotExist());
++        mvc.perform(get("/product/detail/"+id)).andExpect(status().isOk()).andExpect(content().string(containsString("15栋")));
++        mvc.perform(get("/product/list")).andExpect(status().isOk()).andExpect(content().string(containsString("15栋")));
++    }
++    @Test void jsonBuildingMustBeAnIntegerAndLegacyMissingValuesStayNull() throws Exception {
++        String body="{\"title\":\"JSON楼栋商品\",\"categoryId\":1,\"areaId\":"+AREA+",\"price\":12,\"conditionText\":\"九成新\",\"description\":\"描述\",\"building\":";
++        for(String value:List.of("0","16","1.5","\"2\"","true","2147483648"))
++            mvc.perform(post("/api/products/create").session(session(SELLER)).with(csrf()).contentType("application/json").content(body+value+"}"))
++                .andExpect(status().isBadRequest());
++        mvc.perform(post("/api/products/create").session(session(SELLER)).with(csrf()).contentType("application/json").content(body+"15}"))
++            .andExpect(status().isOk());
++        long legacy=product(null);assertThat(products.editForm(SELLER,legacy).getBuilding()).isNull();
++    }
++    @Test void ordersDisplayPublishedLocationAndPrefillItOnlyAsAProposal() throws Exception {
++        long id=waiting(15);
++        for(var actor:List.of(BUYER,SELLER)) {
++            String page=html("/order/"+id,actor);assertThat(page).contains("商品发布地点","一期楼栋验收区","15栋");
++            selected(page,"appointment-area",AREA);selected(page,"appointment-building",15);
++        }
++        assertThat(orders.detail(BUYER,id).order().meetingTime()).isNull();
++        assertThat(orders.detail(BUYER,id).order().meetingBuilding()).isNull();
++        assertThat(orders.detail(BUYER,id).order().productBuilding()).isEqualTo(15);
++    }
++    @Test void acceptedMeetingOverridesDefaultsAndRefusalKeepsItsWholeLocation() throws Exception {
++        long id=waiting(15);var time=OffsetDateTime.now(ZoneOffset.ofHours(8)).plusDays(2).withNano(0);
++        var initial=states.requestAppointment(BUYER,id,OTHER_AREA,2,time,"预约二期2栋");states.respondChange(SELLER,initial.requestId(),true);
++        String page=html("/order/"+id,BUYER);selected(page,"appointment-area",OTHER_AREA);selected(page,"appointment-building",2);
++        var next=states.requestAppointment(SELLER,id,AREA,1,time.plusDays(1),"再改约");states.respondChange(BUYER,next.requestId(),false);
++        var order=orders.detail(BUYER,id).order();assertThat(order.meetingAreaId()).isEqualTo(OTHER_AREA);
++        assertThat(order.meetingBuilding()).isEqualTo(2);assertThat(order.meetingTime()).isEqualTo(time);
++        assertThat(order.productBuilding()).isEqualTo(15);
++    }
++    @Test void pendingAndCompletedOrdersShowLocationWithoutAnEditableAppointment() throws Exception {
++        long product=product(15);states.reviewProduct(ADMIN,product,true,"通过");long id=states.createOrder(BUYER,product).orderId();
++        assertThat(html("/order/"+id,BUYER)).contains("商品发布地点","15栋","卖家接受购买申请后").doesNotContain("id=\"appointment-building\"");
++        states.acceptOrder(SELLER,id);states.completeOrder(BUYER,id);
++        assertThat(html("/order/"+id,BUYER)).contains("商品发布地点","15栋").doesNotContain("id=\"appointment-building\"");
++    }
++}
+--- a/src/test/java/com/campus/market/ProductBuildingMySqlIntegrationTest.java
++++ b/src/test/java/com/campus/market/ProductBuildingMySqlIntegrationTest.java
+@@ -0,0 +1,22 @@
++package com.campus.market;
++
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import static org.assertj.core.api.Assertions.*;
++
++@SpringBootTest(properties={
++    "spring.datasource.url=jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_market_b1_test?connectionTimeZone=Asia/Shanghai",
++    "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver","spring.flyway.enabled=true",
++    "spring.sql.init.mode=never","market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles(value="mysql",inheritProfiles=false)
++@EnabledIfSystemProperty(named="building.mysql",matches="true")
++class ProductBuildingMySqlIntegrationTest extends ProductBuildingIntegrationTest {
++    @BeforeAll static void guard(@Autowired JdbcTemplate jdbc) {
++        assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo("campus_market_b1_test");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='013' AND success=TRUE",Long.class)).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/ProductGalleryIntegrationTest.java
++++ b/src/test/java/com/campus/market/ProductGalleryIntegrationTest.java
+@@ -102,7 +102,7 @@
+     @Test void fivePhotosAndChosenCoverArePersisted() throws Exception {
+         var request=multipart("/product/create");
+         request.session(session(SELLER)).with(csrf())
+-            .param("title","五图教材").param("categoryId","1").param("areaId","1").param("price","8")
++            .param("title","五图教材").param("categoryId","1").param("areaId","1").param("building","1").param("price","8")
+             .param("conditionText","九成新").param("description","真实多图").param("cover","file:3");
+         for(int i=0;i<5;i++) request.file(png());
+         mvc.perform(request).andExpect(redirectedUrl("/user/products"));
+@@ -153,7 +153,7 @@
+         assertThat(products.mine(SELLER,1).total()).isZero();
+         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM product_image_uploads WHERE product_id IS NOT NULL",Long.class)).isZero();
+         mvc.perform(multipart("/product/create").file(png()).file(png()).file(png()).file(png()).file(png()).file(png())
+-            .session(session(SELLER)).with(csrf()).param("title","保留标题").param("categoryId","1").param("areaId","1").param("price","8")
++            .session(session(SELLER)).with(csrf()).param("title","保留标题").param("categoryId","1").param("areaId","1").param("building","1").param("price","8")
+             .param("conditionText","九成新").param("description","描述"))
+             .andExpect(status().isBadRequest()).andExpect(content().string(containsString("最多5张")))
+             .andExpect(content().string(containsString("保留标题")));
+@@ -162,7 +162,7 @@
+ 
+     @Test void invalidTextKeepsNewPicturesAndMixedEditCanChooseNewCover() throws Exception {
+         mvc.perform(multipart("/product/create").file(png()).file(png()).session(session(SELLER)).with(csrf())
+-            .param("title","保留照片与标题").param("categoryId","1").param("areaId","1").param("price","-1")
++            .param("title","保留照片与标题").param("categoryId","1").param("areaId","1").param("building","1").param("price","-1")
+             .param("conditionText","九成新").param("description","描述"))
+             .andExpect(status().isBadRequest()).andExpect(content().string(containsString("保留照片与标题")))
+             .andExpect(content().string(containsString("data-saved-image")));
+@@ -170,7 +170,7 @@
+         var photos=uploads(2);long id=create(photos);
+         mvc.perform(multipart("/product/"+id+"/update").file(png()).session(session(SELLER)).with(csrf())
+             .param("imagePaths",photos.get(1)).param("cover","file:0").param("title","混合照片")
+-            .param("categoryId","1").param("areaId","1").param("price","12").param("conditionText","九成新").param("description","描述"))
++            .param("categoryId","1").param("areaId","1").param("building","1").param("price","12").param("conditionText","九成新").param("description","描述"))
+             .andExpect(redirectedUrl("/user/products"));
+         var selected=images.attached(SELLER,id);
+         assertThat(selected).hasSize(2);assertThat(selected.get(1)).isEqualTo(photos.get(1));
+--- a/src/test/java/com/campus/market/ProductImageIntegrationTest.java
++++ b/src/test/java/com/campus/market/ProductImageIntegrationTest.java
+@@ -83,7 +83,7 @@
+     @Test
+     void multipartFormWritesOwnedImageAndShowsItInMyProducts() throws Exception {
+         mvc.perform(multipart("/product/create").file(png()).session(session(SELLER)).with(csrf())
+-                .param("title", "带图教材").param("categoryId", "1").param("areaId", "1").param("price", "8")
++                .param("title", "带图教材").param("categoryId", "1").param("areaId", "1").param("building", "1").param("price", "8")
+                 .param("conditionText", "九成新").param("description", "真实图片发布"))
+             .andExpect(redirectedUrl("/user/products"));
+         String path = jdbc.queryForObject("SELECT image_path FROM products", String.class);
+@@ -166,7 +166,7 @@
+         mvc.perform(multipart("/product/create")
+                 .file(new MockMultipartFile("file", "fake.png", "image/png", "bad".getBytes()))
+                 .session(session(SELLER)).with(csrf()).param("title", "应保留的标题").param("categoryId", "1")
+-                .param("areaId", "1").param("price", "8").param("conditionText", "九成新").param("description", "描述"))
++                .param("areaId", "1").param("building", "1").param("price", "8").param("conditionText", "九成新").param("description", "描述"))
+             .andExpect(status().isBadRequest()).andExpect(view().name("product/form"))
+             .andExpect(content().string(containsString("应保留的标题")));
+         assertThat(products.mine(SELLER, 1).total()).isZero();
+--- a/src/test/java/com/campus/market/ProductPublishingIntegrationTest.java
++++ b/src/test/java/com/campus/market/ProductPublishingIntegrationTest.java
+@@ -57,7 +57,7 @@
+     @Test void htmlSubmitRedirectsAndFormHasCsrf() throws Exception {
+         mvc.perform(get("/product/new").session(session(A))).andExpect(status().isOk()).andExpect(content().string(containsString("name=\"_csrf\"")));
+         mvc.perform(post("/product/create").session(session(A)).with(csrf()).contentType("application/x-www-form-urlencoded")
+-            .param("title","真实发布教材").param("categoryId","1").param("areaId","1").param("price","15.50").param("conditionText","九成新").param("description","描述"))
++            .param("title","真实发布教材").param("categoryId","1").param("areaId","1").param("building","1").param("price","15.50").param("conditionText","九成新").param("description","描述"))
+             .andExpect(redirectedUrl("/user/products"));
+         assertThat(products.mine(A,1).total()).isEqualTo(1);
+     }
+@@ -67,7 +67,7 @@
+         mvc.perform(get("/user/products")).andExpect(redirectedUrl("/login?required=true"));
+         mvc.perform(post("/api/products/create").session(session(A)).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+         mvc.perform(post("/product/create").session(session(A)).with(csrf()).contentType("application/x-www-form-urlencoded")
+-            .param("title","伪造身份").param("categoryId","1").param("areaId","1").param("price","10").param("conditionText","九成新").param("description","描述").param("sellerId","820002"))
++            .param("title","伪造身份").param("categoryId","1").param("areaId","1").param("building","1").param("price","10").param("conditionText","九成新").param("description","描述").param("sellerId","820002"))
+             .andExpect(status().isBadRequest());
+         mvc.perform(post("/api/products/create").session(session(A)).with(csrf()).contentType("application/json")
+             .content("{\"title\":\"伪造审核\",\"categoryId\":1,\"areaId\":1,\"price\":10,\"conditionText\":\"九成新\",\"description\":\"描述\",\"auditStatus\":\"APPROVED\"}"))
+@@ -77,7 +77,7 @@
+ 
+     @Test void invalidPriceAndDisabledDictionaryKeepFieldsAndRejectWrite() throws Exception {
+         mvc.perform(post("/product/create").session(session(A)).with(csrf()).contentType("application/x-www-form-urlencoded")
+-            .param("title","保留的标题").param("categoryId","1").param("areaId","1").param("price","-1").param("conditionText","九成新").param("description","描述"))
++            .param("title","保留的标题").param("categoryId","1").param("areaId","1").param("building","1").param("price","-1").param("conditionText","九成新").param("description","描述"))
+             .andExpect(status().isBadRequest()).andExpect(view().name("product/form")).andExpect(content().string(containsString("保留的标题")));
+         jdbc.update("UPDATE meeting_areas SET enabled=FALSE WHERE id=1");
+         assertThatThrownBy(()->products.create(A,form())).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.error()).isEqualTo(ErrorCode.INVALID_ARGUMENT));
+--- a/src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java
+@@ -0,0 +1,22 @@
++package com.campus.market;
++
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import static org.assertj.core.api.Assertions.*;
++
++@SpringBootTest(properties={
++    "spring.datasource.url=jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_market_b1_test?connectionTimeZone=Asia/Shanghai",
++    "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver","spring.flyway.enabled=true",
++    "spring.sql.init.mode=never","market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles(value="mysql",inheritProfiles=false)
++@EnabledIfSystemProperty(named="review.entries.mysql",matches="true")
++class ReviewEntryMySqlIntegrationTest extends ReviewEntryWebIntegrationTest {
++    @BeforeAll static void guard(@Autowired JdbcTemplate jdbc) {
++        assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo("campus_market_b1_test");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='013' AND success=TRUE",Long.class)).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
+@@ -0,0 +1,150 @@
++package com.campus.market;
++
++import java.util.*;
++import org.junit.jupiter.api.*;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.mock.web.MockHttpSession;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.status.Role;
++import com.campus.market.module.trade.service.*;
++import static org.assertj.core.api.Assertions.*;
++import static org.hamcrest.Matchers.*;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++
++@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:review_entries;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
++    "market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@AutoConfigureMockMvc @ActiveProfiles("preview") @Transactional
++class ReviewEntryWebIntegrationTest {
++    static final SessionUser SELLER=new SessionUser(980001,"评价卖家",Role.USER),BUYER=new SessionUser(980002,"评价买家",Role.USER),
++        OTHER=new SessionUser(980003,"其他用户",Role.USER),ADMIN=new SessionUser(980004,"评价管理员",Role.ADMIN);
++    @Autowired MockMvc mvc;@Autowired JdbcTemplate jdbc;@Autowired ReviewService reviews;@Autowired TradeStateService states;
++    long nextProduct;
++    record Fixture(long product,long order,long review) {}
++    @BeforeEach void data() {
++        jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(980001,'PRIVATE_ACCOUNT_SELLER','PRIVATE_HASH','评价卖家','USER','PRIVATE_CONTACT_SELLER'),(980002,'PRIVATE_ACCOUNT_BUYER','PRIVATE_HASH','评价买家','USER','PRIVATE_CONTACT_BUYER'),(980003,'PRIVATE_ACCOUNT_OTHER','PRIVATE_HASH','其他用户','USER',NULL),(980004,'PRIVATE_ACCOUNT_ADMIN','PRIVATE_HASH','评价管理员','ADMIN',NULL)");
++        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(980099,'评价测试区')");nextProduct=980010;product("当前在售教材");
++    }
++    long product(String title) {
++        long id=nextProduct++;
++        jdbc.update("INSERT INTO products(id,seller_id,title,category_id,area_id,building_number,price,description,audit_status,trade_status) VALUES(?,980001,?,1,980099,15,10,'合成测试','APPROVED','ON_SALE')",id,title);
++        return id;
++    }
++    Fixture review(int score,String content) {
++        long p=product("交易教材"),o=states.createOrder(BUYER,p).orderId();states.acceptOrder(SELLER,o);states.completeOrder(BUYER,o);
++        return new Fixture(p,o,reviews.create(BUYER,o,score,content).reviewId());
++    }
++    MockHttpSession session(SessionUser actor) {var s=new MockHttpSession();s.setAttribute(SessionKeys.CURRENT_USER,actor);return s;}
++    String sellerPath() {return "/seller/"+SELLER.id()+"/reviews";}
++    String publicApi() {return "/api/public/sellers/"+SELLER.id()+"/reviews";}
++    @Test void productDetailsLinkToPublicReviewsAndShowTheirFilteredAverage() throws Exception {
++        review(5,"公开评价甲");review(3,"公开评价乙");var hidden=review(1,"HIDDEN_BODY");reviews.hide(ADMIN,hidden.review(),"不公开");
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(content().string(containsString(sellerPath()))).andExpect(content().string(containsString("4.0")))
++            .andExpect(content().string(not(containsString("HIDDEN_BODY"))));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);
++        assertThat(summary.averageScore()).isEqualByComparingTo("4.0");
++        mvc.perform(get("/api/public/products/980010")).andExpect(status().isOk()).andExpect(jsonPath("$.data.sellerId").doesNotExist());
++    }
++    @Test void publicPageAndApiEscapeTextAndNeverExposePrivateOrderOrAccountData() throws Exception {
++        var f=review(5,"<script>PUBLIC_REVIEW</script>");jdbc.update("UPDATE users SET nickname=? WHERE id=?","<b>买家</b>",BUYER.id());
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(content().string(containsString("&lt;script&gt;PUBLIC_REVIEW&lt;/script&gt;")))
++            .andExpect(content().string(containsString("&lt;b&gt;买家&lt;/b&gt;")))
++            .andExpect(content().string(not(containsString("<script>PUBLIC_REVIEW"))))
++            .andExpect(content().string(not(containsString("PRIVATE_"))))
++            .andExpect(content().string(not(containsString("/order/"+f.order()))));
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(jsonPath("$.data.items[0].orderId").doesNotExist()).andExpect(jsonPath("$.data.items[0].reviewId").doesNotExist())
++            .andExpect(content().string(not(containsString("PRIVATE_"))));
++    }
++    @Test void publicListAndSummaryExcludeHiddenDeletedBlockedAndUnfinishedTransactions() throws Exception {
++        review(5,"VISIBLE_ONLY");var hidden=review(1,"HIDDEN_ONLY");reviews.hide(ADMIN,hidden.review(),"屏蔽");
++        var deleted=review(1,"DELETED_ONLY");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
++        var blocked=review(1,"BLOCKED_ONLY");states.forceOffShelf(ADMIN,blocked.product(),"屏蔽商品");
++        var unfinished=review(1,"UNFINISHED_ONLY");jdbc.update("UPDATE orders SET status='REJECTED' WHERE id=?",unfinished.order());
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("VISIBLE_ONLY")))
++            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(not(containsString("DELETED_ONLY"))))
++            .andExpect(content().string(not(containsString("BLOCKED_ONLY")))).andExpect(content().string(not(containsString("UNFINISHED_ONLY"))));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(1);assertThat(summary.averageScore()).isEqualByComparingTo("5.0");
++    }
++    @Test void emptyDisabledAndMissingSellersHaveExplicitResults() throws Exception {
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("暂无公开评价")));
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isNull();
++        jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",SELLER.id());
++        mvc.perform(get(sellerPath())).andExpect(status().isNotFound());mvc.perform(get(publicApi())).andExpect(status().isNotFound());
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(content().string(not(containsString("查看卖家交易评价"))));
++        mvc.perform(get("/seller/99999999/reviews")).andExpect(status().isNotFound());mvc.perform(get("/seller/0/reviews")).andExpect(status().isBadRequest());
++    }
++    @Test void publicReviewsPaginateByTimeThenIdWithTwelvePerPage() throws Exception {
++        for(int i=0;i<13;i++) review(5,"PAGED_REVIEW_"+String.format("%02d",i));
++        jdbc.update("UPDATE reviews SET created_at='2026-01-01 12:00:00' WHERE author_id=?",BUYER.id());
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(13))
++            .andExpect(jsonPath("$.data.items.length()").value(12)).andExpect(jsonPath("$.data.items[0].content").value("PAGED_REVIEW_12"));
++        mvc.perform(get(sellerPath())).andExpect(content().string(containsString("page=2")));
++        mvc.perform(get(sellerPath()).param("page","2")).andExpect(status().isOk()).andExpect(content().string(containsString("PAGED_REVIEW_00")))
++            .andExpect(content().string(not(containsString("PAGED_REVIEW_12"))));
++    }
++    @Test void publicRoutesRejectInvalidDuplicateOrUnapprovedParameters() throws Exception {
++        for(String page:List.of("0","-1","2147483648","word")) mvc.perform(get(sellerPath()).param("page",page)).andExpect(status().isBadRequest());
++        mvc.perform(get(sellerPath()).param("page","1","2")).andExpect(status().isBadRequest());
++        mvc.perform(get(sellerPath()).param("hidden","true")).andExpect(status().isBadRequest());
++        mvc.perform(get(publicApi()).param("orderId","1")).andExpect(status().isBadRequest());
++    }
++    @Test void administrationAndItsCenterLinkRequireCurrentAdministratorPrivileges() throws Exception {
++        mvc.perform(get("/admin/trade/reviews")).andExpect(redirectedUrl("/login?required=true"));
++        mvc.perform(get("/api/admin/trade/reviews")).andExpect(status().isUnauthorized());
++        for(var actor:List.of(BUYER,SELLER,OTHER)) mvc.perform(get("/admin/trade/reviews").session(session(actor))).andExpect(status().isForbidden());
++        mvc.perform(get("/user/center").session(session(ADMIN))).andExpect(content().string(containsString("href=\"/admin/trade/reviews\"")));
++        mvc.perform(get("/user/center").session(session(BUYER))).andExpect(content().string(not(containsString("href=\"/admin/trade/reviews\""))));
++        jdbc.update("UPDATE users SET role='USER' WHERE id=?",ADMIN.id());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isForbidden());
++        assertThatThrownBy(()->reviews.administration(ADMIN,"all",null,1)).isInstanceOf(com.campus.market.common.exception.BusinessException.class);
++    }
++    @Test void administrationFiltersByVisibilityAndOrderWithoutReturningReviewBodies() throws Exception {
++        var visible=review(5,"VISIBLE_BODY");var hidden=review(1,"PRIVATE_HIDDEN_BODY");reviews.hide(ADMIN,hidden.review(),"HIDDEN_REASON");
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
++            .andExpect(jsonPath("$.data.items[0].content").doesNotExist()).andExpect(content().string(not(containsString("PRIVATE_HIDDEN_BODY"))));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden"))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].reviewId").value(hidden.review()));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","visible").param("orderId",Long.toString(visible.order())))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].reviewId").value(visible.review()));
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("/admin/trade/reviews/"+hidden.review()))).andExpect(header().string("Cache-Control","no-store"));
++    }
++    @Test void administrationPaginationPreservesTheAppliedFilterAndEscapesTitles() throws Exception {
++        for(int i=0;i<13;i++) {var f=review(5,"评价");reviews.hide(ADMIN,f.review(),"筛选测试");}
++        jdbc.update("UPDATE orders SET title_snapshot=? WHERE buyer_id=?","<img src=x onerror=alert(1)>",BUYER.id());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("visibility=hidden")))
++            .andExpect(content().string(containsString("page=2"))).andExpect(content().string(containsString("&lt;img")));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden").param("page","2"))
++            .andExpect(jsonPath("$.data.items.length()").value(1));
++    }
++    @Test void administrationRejectsInvalidFiltersAndInjectedFields() throws Exception {
++        for(String visibility:List.of("unknown","hidden' OR 1=1","TRUE")) mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility",visibility)).andExpect(status().isBadRequest());
++        for(String id:List.of("0","-1","1.5","word")) mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("orderId",id)).andExpect(status().isBadRequest());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("orderId","1","2")).andExpect(status().isBadRequest());
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("hiddenBy","1")).andExpect(status().isBadRequest());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("page","0")).andExpect(status().isBadRequest());
++    }
++    @Test void administratorCanNavigateToEvidenceAndHideWithCsrfWhileKeepingOriginalEvidence() throws Exception {
++        var f=review(5,"<script>ORIGINAL_EVIDENCE</script>");String route="/admin/trade/reviews/"+f.review();
++        mvc.perform(get(route).session(session(ADMIN))).andExpect(status().isOk()).andExpect(content().string(containsString("返回评价列表")))
++            .andExpect(content().string(containsString("&lt;script&gt;ORIGINAL_EVIDENCE&lt;/script&gt;")));
++        mvc.perform(post(route+"/hide").session(session(ADMIN)).contentType("application/x-www-form-urlencoded").param("reason","屏蔽测试")).andExpect(status().isForbidden());
++        mvc.perform(post(route+"/hide").session(session(ADMIN)).with(csrf()).contentType("application/x-www-form-urlencoded").param("reason","屏蔽测试"))
++            .andExpect(redirectedUrl(route));
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(not(containsString("ORIGINAL_EVIDENCE"))));
++        mvc.perform(get(route).session(session(ADMIN))).andExpect(status().isOk()).andExpect(content().string(containsString("ORIGINAL_EVIDENCE")))
++            .andExpect(content().string(containsString("屏蔽测试")));
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs WHERE review_id=? AND action='HIDE_REVIEW'",Long.class,f.review())).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/TradeCompletionFeaturesIntegrationTest.java
++++ b/src/test/java/com/campus/market/TradeCompletionFeaturesIntegrationTest.java
+@@ -0,0 +1,323 @@
++package com.campus.market;
++
++import java.time.*;
++import java.util.*;
++import java.util.concurrent.*;
++import org.junit.jupiter.api.*;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.*;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.auth.SessionUser;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.common.status.*;
++import com.campus.market.module.trade.repository.*;
++import com.campus.market.module.trade.service.*;
++import static org.assertj.core.api.Assertions.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++
++@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:b456_workflow;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
++    "market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles("preview")
++class TradeCompletionFeaturesIntegrationTest {
++    static final SessionUser SELLER=new SessionUser(910001,"卖家",Role.USER),BUYER=new SessionUser(910002,"买家",Role.USER),
++        OTHER=new SessionUser(910003,"其他人",Role.USER),ADMIN=new SessionUser(910004,"管理员",Role.ADMIN);
++    static final long PRODUCT=910010,AREA=910099;
++    @Autowired JdbcTemplate jdbc;@Autowired TradeStateService states;@Autowired OrderContactService contacts;
++    @Autowired ReviewService reviews;@Autowired OrderQueryService queries;@Autowired ReviewRepository reviewRows;
++    @MockitoSpyBean OrderRepository orders;@MockitoSpyBean TradeModerationRepository moderation;
++    @BeforeEach void fixtures() {
++        clean();
++        jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(910001,'b456_seller','TEST_ONLY','卖家','USER','PRIVATE_SELLER'),(910002,'b456_buyer','TEST_ONLY','买家','USER','PRIVATE_BUYER'),(910003,'b456_other','TEST_ONLY','其他人','USER','PRIVATE_OTHER'),(910004,'b456_admin','TEST_ONLY','管理员','ADMIN','PRIVATE_ADMIN')");
++        jdbc.update("INSERT INTO meeting_areas(id,name,enabled) VALUES(910099,'B456交接区',TRUE)");
++        jdbc.update("INSERT INTO products(id,seller_id,title,category_id,area_id,price,description,audit_status) VALUES(910010,910001,'B456商品',1,1,18,'合成测试','APPROVED')");
++    }
++    @AfterEach void clean() {
++        reset(orders,moderation);
++        jdbc.update("DELETE FROM trade_moderation_logs WHERE product_id=910010");
++        jdbc.update("UPDATE products SET current_order_id=NULL WHERE id=910010");
++        for(String table:List.of("reviews","order_change_requests","order_action_logs"))
++            jdbc.update("DELETE FROM "+table+" WHERE order_id IN(SELECT id FROM orders WHERE product_id=910010)");
++        jdbc.update("DELETE FROM orders WHERE product_id=910010");jdbc.update("DELETE FROM products WHERE id=910010");
++        jdbc.update("DELETE FROM users WHERE id BETWEEN 910001 AND 910004");jdbc.update("DELETE FROM meeting_areas WHERE id=910099");
++    }
++    long created() {return states.createOrder(BUYER,PRODUCT).orderId();}
++    long waiting() {long id=created();states.acceptOrder(SELLER,id);return id;}
++    long completed() {long id=waiting();states.completeOrder(BUYER,id);return id;}
++    OffsetDateTime future(int hours) {return OffsetDateTime.now(ZoneOffset.ofHours(8)).plusHours(hours).withNano(0);}
++    long number(String sql,Object... args) {return Objects.requireNonNull(jdbc.queryForObject(sql,Long.class,args));}
++    String text(String sql,Object... args) {return jdbc.queryForObject(sql,String.class,args);}
++    void denied(ErrorCode code,Runnable action) {assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.error()).isEqualTo(code));}
++    void productState(String state,Long order) {
++        assertThat(text("SELECT trade_status FROM products WHERE id=?",PRODUCT)).isEqualTo(state);
++        assertThat(jdbc.queryForObject("SELECT current_order_id FROM products WHERE id=?",Long.class,PRODUCT)).isEqualTo(order);
++    }
++    void booked(long id,OffsetDateTime time) {
++        var request=states.requestAppointment(BUYER,id,AREA,time,"初次预约");states.respondChange(SELLER,request.requestId(),true);
++    }
++    @Test void blockingWithoutAnOrderPersistsReasonAndAdministrator() {
++        states.forceOffShelf(ADMIN,PRODUCT,"  违规商品  ");productState("OFF_SHELF",null);
++        assertThat(text("SELECT audit_status FROM products WHERE id=?",PRODUCT)).isEqualTo("BLOCKED");
++        assertThat(number("SELECT actor_id FROM trade_moderation_logs WHERE product_id=?",PRODUCT)).isEqualTo(ADMIN.id());
++        assertThat(text("SELECT reason FROM trade_moderation_logs WHERE product_id=?",PRODUCT)).isEqualTo("违规商品");
++        assertThat(number("SELECT COUNT(*) FROM orders WHERE product_id=?",PRODUCT)).isZero();
++    }
++    @ParameterizedTest @ValueSource(booleans={false,true})
++    void blockingClosesBothUnfinishedStages(boolean handover) {
++        long id=handover?waiting():created();Long request=null;
++        if(handover) request=states.requestAppointment(BUYER,id,AREA,future(1),"预约").requestId();
++        var result=states.forceOffShelf(ADMIN,PRODUCT,"违规关闭");assertThat(result.closedOrderId()).isEqualTo(id);
++        productState("OFF_SHELF",null);assertThat(text("SELECT status FROM orders WHERE id=?",id)).isEqualTo("ADMIN_CLOSED");
++        assertThat(jdbc.queryForObject("SELECT ended_at FROM orders WHERE id=?",java.sql.Timestamp.class,id)).isNotNull();
++        if(request!=null) assertThat(text("SELECT status FROM order_change_requests WHERE id=?",request)).isEqualTo("VOIDED");
++        assertThat(number("SELECT COUNT(*) FROM order_action_logs WHERE order_id=? AND action='ADMIN_CLOSE_ORDER'",id)).isEqualTo(1);
++    }
++    @Test void managementCanCloseOrdersForDisabledParticipants() {
++        long id=waiting();jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",BUYER.id());
++        states.forceOffShelf(ADMIN,PRODUCT,"停用账号订单处置");
++        assertThat(text("SELECT status FROM orders WHERE id=?",id)).isEqualTo("ADMIN_CLOSED");productState("OFF_SHELF",null);
++    }
++    @Test void repeatedBlockingKeepsTheFirstReasonAndBothLogs() {
++        long id=waiting();states.forceOffShelf(ADMIN,PRODUCT,"首次原因");
++        var ended=jdbc.queryForObject("SELECT ended_at FROM orders WHERE id=?",java.sql.Timestamp.class,id);
++        states.forceOffShelf(ADMIN,PRODUCT,"第二次原因");
++        assertThat(number("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=?",PRODUCT)).isEqualTo(1);
++        assertThat(text("SELECT audit_note FROM products WHERE id=?",PRODUCT)).isEqualTo("首次原因");
++        assertThat(jdbc.queryForObject("SELECT ended_at FROM orders WHERE id=?",java.sql.Timestamp.class,id)).isEqualTo(ended);
++    }
++    @Test void blockingCompletedProductPreservesSoldTimeOrderAndReview() {
++        long id=completed();long review=reviews.create(BUYER,id,5,"成交评价").reviewId();
++        var sold=jdbc.queryForObject("SELECT sold_at FROM products WHERE id=?",java.sql.Timestamp.class,PRODUCT);
++        states.forceOffShelf(ADMIN,PRODUCT,"屏蔽商品");productState("SOLD",null);
++        assertThat(text("SELECT status FROM orders WHERE id=?",id)).isEqualTo("COMPLETED");
++        assertThat(jdbc.queryForObject("SELECT sold_at FROM products WHERE id=?",java.sql.Timestamp.class,PRODUCT)).isEqualTo(sold);
++        assertThat(reviews.evidence(ADMIN,review).content()).isEqualTo("成交评价");
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isZero();
++    }
++    @Test void moderationRequiresCurrentAdministratorAndReason() {
++        denied(ErrorCode.FORBIDDEN,()->states.forceOffShelf(BUYER,PRODUCT,"违规"));
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.forceOffShelf(ADMIN,PRODUCT," "));
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.forceOffShelf(ADMIN,PRODUCT,"a\nb"));
++        denied(ErrorCode.NOT_FOUND,()->states.forceOffShelf(ADMIN,999999,"违规"));
++        jdbc.update("UPDATE users SET credential_version=1 WHERE id=?",ADMIN.id());
++        denied(ErrorCode.LOGIN_REQUIRED,()->states.forceOffShelf(ADMIN,PRODUCT,"违规"));productState("ON_SALE",null);
++    }
++    @Test void oldCancellationCannotReleaseTheBlockedNewOrder() {
++        long first=created();states.cancelOrder(BUYER,first,"取消");long next=created();states.forceOffShelf(ADMIN,PRODUCT,"违规");
++        states.cancelOrder(BUYER,first,"重试旧取消");productState("OFF_SHELF",null);
++        assertThat(text("SELECT status FROM orders WHERE id=?",next)).isEqualTo("ADMIN_CLOSED");
++        denied(ErrorCode.STATE_CONFLICT,()->states.republish(SELLER,PRODUCT));
++    }
++    @Test void auditFailureRollsBackProductOrderPendingRequestAndBothLogs() {
++        long id=waiting();long request=states.requestCancellation(BUYER,id,"CANCELLATION","协商").requestId();
++        doThrow(new IllegalStateException("injected audit failure")).when(moderation).log(eq(PRODUCT),eq(id),isNull(),eq(ADMIN.id()),eq("FORCE_OFF_SHELF"),anyString());
++        assertThatThrownBy(()->states.forceOffShelf(ADMIN,PRODUCT,"违规")).isInstanceOf(IllegalStateException.class);
++        productState("ORDERED",id);assertThat(text("SELECT status FROM orders WHERE id=?",id)).isEqualTo("WAITING_HANDOVER");
++        assertThat(text("SELECT status FROM order_change_requests WHERE id=?",request)).isEqualTo("PENDING");
++        assertThat(number("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",id)).isEqualTo(3);
++    }
++    List<String> race(Runnable first,Runnable second) throws Exception {
++        var gate=new CyclicBarrier(2);var pool=Executors.newFixedThreadPool(2);
++        try {
++            var a=pool.submit(()->{gate.await(5,TimeUnit.SECONDS);return attempt(first);});
++            var b=pool.submit(()->{gate.await(5,TimeUnit.SECONDS);return attempt(second);});
++            return List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS));
++        } finally {pool.shutdownNow();assertThat(pool.awaitTermination(10,TimeUnit.SECONDS)).isTrue();}
++    }
++    String attempt(Runnable action) {try {action.run();return "OK";}catch(BusinessException e){return e.error().name();}}
++    @RepeatedTest(3) void completionAndForcedRemovalPreserveOneLegalOutcome() throws Exception {
++        long id=waiting();var results=race(()->states.completeOrder(BUYER,id),()->states.forceOffShelf(ADMIN,PRODUCT,"违规"));
++        assertThat(results.get(1)).isEqualTo("OK");assertThat(results.getFirst()).isIn("OK","STATE_CONFLICT");
++        String status=text("SELECT status FROM orders WHERE id=?",id);assertThat(status).isIn("COMPLETED","ADMIN_CLOSED");
++        productState(status.equals("COMPLETED")?"SOLD":"OFF_SHELF",null);
++        assertThat(text("SELECT audit_status FROM products WHERE id=?",PRODUCT)).isEqualTo("BLOCKED");
++        assertThat(number("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=?",PRODUCT)).isEqualTo(1);
++    }
++    @Test void cancellationAndForcedRemovalNeverReviveTheProduct() throws Exception {
++        long id=created();var result=race(()->states.cancelOrder(BUYER,id,"取消"),()->states.forceOffShelf(ADMIN,PRODUCT,"违规"));
++        assertThat(result.get(1)).isEqualTo("OK");productState("OFF_SHELF",null);
++        assertThat(text("SELECT status FROM orders WHERE id=?",id)).isIn("CANCELLED","ADMIN_CLOSED");
++    }
++    @Test void contactUsesOnlyTheCounterpartyCurrentProfileDuringHandover() {
++        long id=waiting();assertThat(contacts.get(BUYER,id).contact()).isEqualTo("PRIVATE_SELLER");
++        assertThat(contacts.get(SELLER,id).contact()).isEqualTo("PRIVATE_BUYER");
++        jdbc.update("UPDATE users SET contact='UPDATED_CONTACT' WHERE id=?",SELLER.id());
++        assertThat(contacts.get(BUYER,id).contact()).isEqualTo("UPDATED_CONTACT");
++        assertThat(queries.detail(BUYER,id).toString()).doesNotContain("PRIVATE_","UPDATED_CONTACT");
++    }
++    @ParameterizedTest @ValueSource(strings={"PENDING","CANCELLED","REJECTED","COMPLETED","ADMIN_CLOSED"})
++    void contactsAreClosedOutsideTheHandoverWhitelist(String phase) {
++        long id=created();
++        switch(phase) {
++            case "CANCELLED" -> states.cancelOrder(BUYER,id,"取消");
++            case "REJECTED" -> states.rejectOrder(SELLER,id,"拒绝");
++            case "COMPLETED" -> {states.acceptOrder(SELLER,id);states.completeOrder(BUYER,id);}
++            case "ADMIN_CLOSED" -> states.forceOffShelf(ADMIN,PRODUCT,"违规");
++            default -> {}
++        }
++        denied(ErrorCode.FORBIDDEN,()->contacts.get(BUYER,id));
++    }
++    @Test void thirdPartiesAdministratorsAndDisabledAccountsCannotReadContacts() {
++        long id=waiting();denied(ErrorCode.FORBIDDEN,()->contacts.get(OTHER,id));denied(ErrorCode.FORBIDDEN,()->contacts.get(ADMIN,id));
++        jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",SELLER.id());denied(ErrorCode.FORBIDDEN,()->contacts.get(BUYER,id));
++        jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",BUYER.id());denied(ErrorCode.LOGIN_REQUIRED,()->contacts.get(BUYER,id));
++    }
++    @Test void absentContactReturnsNullWithoutFallingBackToAnotherUser() {
++        long id=waiting();jdbc.update("UPDATE users SET contact=NULL WHERE id=?",SELLER.id());
++        assertThat(contacts.get(BUYER,id).contact()).isNull();
++    }
++    @Test void initialAppointmentWaitsForTheOtherPartyAndConvertsTimezone() {
++        long id=waiting();var time=future(2).withOffsetSameInstant(ZoneOffset.UTC);
++        var request=states.requestAppointment(BUYER,id,AREA,time,"约在交接区");
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isNull();
++        assertThat(queries.detail(SELLER,id).pendingChange().proposedAreaName()).isEqualTo("B456交接区");
++        denied(ErrorCode.FORBIDDEN,()->states.respondChange(BUYER,request.requestId(),true));
++        states.respondChange(SELLER,request.requestId(),true);
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isEqualTo(time.withOffsetSameInstant(ZoneOffset.ofHours(8)));
++        states.respondChange(SELLER,request.requestId(),true);
++        assertThat(number("SELECT COUNT(*) FROM order_action_logs WHERE order_id=? AND action='ACCEPT_APPOINTMENT'",id)).isEqualTo(1);
++    }
++    @Test void refusingAChangeKeepsThePreviouslyAcceptedAppointment() {
++        long id=waiting();var first=future(1);booked(id,first);
++        var next=states.requestAppointment(SELLER,id,AREA,future(2),"希望改约");
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isEqualTo(first);
++        states.respondChange(BUYER,next.requestId(),false);
++        assertThat(queries.detail(SELLER,id).order().meetingTime()).isEqualTo(first);
++        assertThat(queries.detail(BUYER,id).pendingChange()).isNull();
++    }
++    @Test void pendingAppointmentAndCancellationShareOneSlot() {
++        long id=waiting();states.requestAppointment(BUYER,id,AREA,future(1),"预约");
++        denied(ErrorCode.STATE_CONFLICT,()->states.requestCancellation(SELLER,id,"CANCELLATION","取消"));
++        denied(ErrorCode.STATE_CONFLICT,()->states.requestAppointment(SELLER,id,AREA,future(2),"改约"));
++        denied(ErrorCode.FORBIDDEN,()->states.requestAppointment(OTHER,id,AREA,future(1),"越权"));
++    }
++    @Test void invalidAreaPastTimeAndMissingValuesCannotCreateAppointments() {
++        long id=waiting();
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,null,future(1),"预约"));
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,AREA,null,"预约"));
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,AREA,future(-1),"预约"));
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,999999L,future(1),"预约"));
++        jdbc.update("UPDATE meeting_areas SET enabled=FALSE WHERE id=?",AREA);
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,AREA,future(1),"预约"));
++        assertThat(number("SELECT COUNT(*) FROM order_change_requests WHERE order_id=?",id)).isZero();
++    }
++    @ParameterizedTest @ValueSource(booleans={false,true})
++    void acceptedAppointmentsRecheckExpiredTimeOrDisabledArea(boolean expired) {
++        long id=waiting();booked(id,future(1));var previous=queries.detail(BUYER,id).order().meetingTime();
++        long request=states.requestAppointment(BUYER,id,AREA,future(2),"调整预约").requestId();
++        if(expired) jdbc.update("UPDATE order_change_requests SET proposed_time='2020-01-01 12:00:00' WHERE id=?",request);
++        else jdbc.update("UPDATE meeting_areas SET enabled=FALSE WHERE id=?",AREA);
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.respondChange(SELLER,request,true));
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isEqualTo(previous);
++        assertThat(text("SELECT status FROM order_change_requests WHERE id=?",request)).isEqualTo("PENDING");
++        states.respondChange(SELLER,request,false);
++    }
++    @Test void terminalOrdersVoidPendingAppointmentsAndRejectNewOnes() {
++        long id=waiting();long request=states.requestAppointment(BUYER,id,AREA,future(1),"预约").requestId();
++        states.completeOrder(BUYER,id);
++        assertThat(text("SELECT status FROM order_change_requests WHERE id=?",request)).isEqualTo("VOIDED");
++        denied(ErrorCode.STATE_CONFLICT,()->states.respondChange(SELLER,request,true));
++        denied(ErrorCode.STATE_CONFLICT,()->states.requestAppointment(BUYER,id,AREA,future(1),"预约"));
++    }
++    @Test void appointmentConfirmationLogFailureRollsBackTheNewMeetingAndResponse() {
++        long id=waiting();booked(id,future(1));var previous=queries.detail(BUYER,id).order().meetingTime();
++        long request=states.requestAppointment(BUYER,id,AREA,future(2),"改约").requestId();
++        doThrow(new IllegalStateException("injected log failure")).when(orders).log(eq(id),eq(SELLER.id()),eq("ACCEPT_APPOINTMENT"),any(),any(),anyString());
++        assertThatThrownBy(()->states.respondChange(SELLER,request,true)).isInstanceOf(IllegalStateException.class);
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isEqualTo(previous);
++        assertThat(text("SELECT status FROM order_change_requests WHERE id=?",request)).isEqualTo("PENDING");
++    }
++    @ParameterizedTest @ValueSource(ints={1,15})
++    void appointmentBuildingTakesEffectOnlyAfterTheOtherPartyAccepts(int building) {
++        long id=waiting();var time=future(2);
++        var request=states.requestAppointment(BUYER,id,AREA,building,time,"楼栋预约");
++        assertThat(queries.detail(BUYER,id).order().meetingBuilding()).isNull();
++        assertThat(queries.detail(SELLER,id).pendingChange().proposedBuilding()).isEqualTo(building);
++        denied(ErrorCode.FORBIDDEN,()->states.respondChange(BUYER,request.requestId(),true));
++        states.respondChange(SELLER,request.requestId(),true);
++        for(var actor:List.of(BUYER,SELLER)) {
++            assertThat(queries.detail(actor,id).order().meetingBuilding()).isEqualTo(building);
++            assertThat(queries.detail(actor,id).order().meetingTime()).isEqualTo(time);
++            assertThat(queries.detail(actor,id).pendingChange()).isNull();
++        }
++    }
++    @Test void rejectingBuildingChangeKeepsOldMeetingAndAcceptingTheNextChangeReplacesIt() {
++        long id=waiting();var first=future(1);
++        var initial=states.requestAppointment(BUYER,id,AREA,1,first,"原预约");
++        states.respondChange(SELLER,initial.requestId(),true);
++        var change=states.requestAppointment(SELLER,id,AREA,15,future(2),"改到15栋");
++        assertThat(queries.detail(BUYER,id).order().meetingBuilding()).isEqualTo(1);
++        assertThat(queries.detail(BUYER,id).pendingChange().proposedBuilding()).isEqualTo(15);
++        states.respondChange(BUYER,change.requestId(),false);
++        assertThat(queries.detail(SELLER,id).order().meetingBuilding()).isEqualTo(1);
++        assertThat(queries.detail(SELLER,id).order().meetingTime()).isEqualTo(first);
++        var accepted=states.requestAppointment(SELLER,id,AREA,2,future(3),"改到2栋");
++        states.respondChange(BUYER,accepted.requestId(),true);
++        assertThat(queries.detail(BUYER,id).order().meetingBuilding()).isEqualTo(2);
++    }
++    @ParameterizedTest @ValueSource(ints={0,16})
++    void outOfRangeBuildingsCannotCreateRequests(int building) {
++        long id=waiting();
++        denied(ErrorCode.INVALID_ARGUMENT,()->states.requestAppointment(BUYER,id,AREA,building,future(1),"预约"));
++        assertThat(number("SELECT COUNT(*) FROM order_change_requests WHERE order_id=?",id)).isZero();
++    }
++    @Test void failedBuildingConfirmationRollsBackBuildingTimeAndRequestTogether() {
++        long id=waiting();var first=future(1);
++        var initial=states.requestAppointment(BUYER,id,AREA,1,first,"初次预约");
++        states.respondChange(SELLER,initial.requestId(),true);
++        var next=states.requestAppointment(BUYER,id,AREA,15,future(2),"改约");
++        doThrow(new IllegalStateException("injected log failure")).when(orders).log(eq(id),eq(SELLER.id()),eq("ACCEPT_APPOINTMENT"),any(),any(),anyString());
++        assertThatThrownBy(()->states.respondChange(SELLER,next.requestId(),true)).isInstanceOf(IllegalStateException.class);
++        assertThat(queries.detail(BUYER,id).order().meetingBuilding()).isEqualTo(1);
++        assertThat(queries.detail(BUYER,id).order().meetingTime()).isEqualTo(first);
++        assertThat(queries.detail(SELLER,id).pendingChange().proposedBuilding()).isEqualTo(15);
++    }
++    @Test void onlyCompletedBuyersCanReviewAndScoresAndTextAreValidated() {
++        long id=created();denied(ErrorCode.STATE_CONFLICT,()->reviews.create(BUYER,id,5,"评价"));
++        states.acceptOrder(SELLER,id);denied(ErrorCode.STATE_CONFLICT,()->reviews.create(BUYER,id,5,"评价"));
++        states.completeOrder(BUYER,id);
++        denied(ErrorCode.FORBIDDEN,()->reviews.create(SELLER,id,5,"评价"));denied(ErrorCode.FORBIDDEN,()->reviews.create(OTHER,id,5,"评价"));
++        for(Integer score:new Integer[]{null,0,6}) denied(ErrorCode.INVALID_ARGUMENT,()->reviews.create(BUYER,id,score,"评价"));
++        for(String value:List.of(" ","a\nb","字".repeat(301))) denied(ErrorCode.INVALID_ARGUMENT,()->reviews.create(BUYER,id,5,value));
++        reviews.create(BUYER,id,1,"  一般  ");assertThat(reviewRows.forOrder(id).content()).isEqualTo("一般");
++        denied(ErrorCode.STATE_CONFLICT,()->reviews.create(BUYER,id,5,"重复"));
++    }
++    @Test void simultaneousReviewsProduceOneReviewAndOneLog() throws Exception {
++        long id=completed();var results=race(()->reviews.create(BUYER,id,5,"第一次"),()->reviews.create(BUYER,id,4,"第二次"));
++        assertThat(results).containsExactlyInAnyOrder("OK","STATE_CONFLICT");
++        assertThat(number("SELECT COUNT(*) FROM reviews WHERE order_id=?",id)).isEqualTo(1);
++        assertThat(number("SELECT COUNT(*) FROM order_action_logs WHERE order_id=? AND action='CREATE_REVIEW'",id)).isEqualTo(1);
++    }
++    @Test void hiddenReviewsKeepAdminEvidenceButDisappearFromPublicAndOwnText() {
++        long id=completed();long review=reviews.create(BUYER,id,5,"HIDDEN_PRIVATE_TEXT").reviewId();
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isEqualTo(1);
++        reviews.hide(ADMIN,review,"不当内容");reviews.hide(ADMIN,review,"重复屏蔽");
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isZero();
++        assertThat(reviews.mine(BUYER,1).items().getFirst().content()).isNull();
++        assertThat(reviewRows.forOrder(id).content()).isNull();
++        assertThat(reviews.evidence(ADMIN,review).content()).isEqualTo("HIDDEN_PRIVATE_TEXT");
++        assertThat(reviews.evidence(ADMIN,review).hiddenReason()).isEqualTo("不当内容");
++        assertThat(number("SELECT COUNT(*) FROM trade_moderation_logs WHERE review_id=?",review)).isEqualTo(1);
++        productState("SOLD",null);assertThat(text("SELECT status FROM orders WHERE id=?",id)).isEqualTo("COMPLETED");
++        denied(ErrorCode.FORBIDDEN,()->reviews.evidence(BUYER,review));denied(ErrorCode.FORBIDDEN,()->reviews.hide(BUYER,review,"伪造"));
++    }
++    @Test void reviewLogFailureDoesNotLeaveAPartialReview() {
++        long id=completed();doThrow(new IllegalStateException("injected review log")).when(orders)
++            .log(eq(id),eq(BUYER.id()),eq("CREATE_REVIEW"),any(),any(),isNull());
++        assertThatThrownBy(()->reviews.create(BUYER,id,5,"测试")).isInstanceOf(IllegalStateException.class);
++        assertThat(reviewRows.forOrder(id)).isNull();productState("SOLD",null);
++    }
++    @Test void failedModerationAuditDoesNotHideReviewOrLoseEvidence() {
++        long id=completed();long review=reviews.create(BUYER,id,5,"原文").reviewId();
++        doThrow(new IllegalStateException("injected hide audit")).when(moderation)
++            .log(eq(PRODUCT),eq(id),eq(review),eq(ADMIN.id()),eq("HIDE_REVIEW"),anyString());
++        assertThatThrownBy(()->reviews.hide(ADMIN,review,"不当")).isInstanceOf(IllegalStateException.class);
++        assertThat(reviews.evidence(ADMIN,review).hidden()).isFalse();assertThat(reviews.evidence(ADMIN,review).hiddenBy()).isNull();
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/TradeCompletionFeaturesMySqlIntegrationTest.java
++++ b/src/test/java/com/campus/market/TradeCompletionFeaturesMySqlIntegrationTest.java
+@@ -0,0 +1,64 @@
++package com.campus.market;
++
++import javax.sql.DataSource;
++import java.util.concurrent.*;
++import org.junit.jupiter.api.*;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.CsvSource;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.module.trade.repository.TradeRepository;
++import static org.assertj.core.api.Assertions.*;
++import static org.mockito.Mockito.*;
++
++@SpringBootTest(properties={
++    "spring.datasource.url=jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_market_b1_test?connectionTimeZone=Asia/Shanghai",
++    "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver","spring.flyway.enabled=true",
++    "spring.sql.init.mode=never","market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles(value="mysql",inheritProfiles=false)
++@EnabledIfSystemProperty(named="b456.mysql",matches="true")
++class TradeCompletionFeaturesMySqlIntegrationTest extends TradeCompletionFeaturesIntegrationTest {
++    @Autowired DataSource dataSource;@MockitoSpyBean TradeRepository tradeRows;
++    @BeforeEach @AfterEach void resetTrades() {reset(tradeRows);}
++    @BeforeAll static void guard(@Autowired JdbcTemplate jdbc) {
++        assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo("campus_market_b1_test");
++        assertThat(jdbc.queryForObject("SELECT @@transaction_isolation",String.class)).isEqualTo("REPEATABLE-READ");
++        jdbc.update("INSERT IGNORE INTO meeting_areas(id,name) VALUES(1,'测试交接区')");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='011' AND success=TRUE",Long.class)).isEqualTo(1);
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='012' AND success=TRUE",Long.class)).isEqualTo(1);
++    }
++    @ParameterizedTest @CsvSource({"admin,false","admin,true","counterparty,false","counterparty,true","buyer,true"})
++    void revocationDuringProductWaitUsesCurrentAccountRows(String who,boolean credentials) throws Exception {
++        long id=waiting();var entered=new CountDownLatch(1);
++        doAnswer(call->{entered.countDown();return call.callRealMethod();}).when(tradeRows).lockProduct(PRODUCT);
++        long target=who.equals("admin")?ADMIN.id():who.equals("counterparty")?SELLER.id():BUYER.id();
++        var pool=Executors.newSingleThreadExecutor();
++        try(var lock=dataSource.getConnection()) {
++            lock.setAutoCommit(false);
++            try(var s=lock.prepareStatement("SELECT id FROM products WHERE id=? FOR UPDATE")) {
++                s.setLong(1,PRODUCT);try(var rows=s.executeQuery()){assertThat(rows.next()).isTrue();}
++            }
++            var action=pool.submit(()->{
++                try {
++                    if(who.equals("admin")) states.forceOffShelf(ADMIN,PRODUCT,"违规");
++                    else if(who.equals("buyer")) states.requestAppointment(BUYER,id,AREA,future(1),"预约");
++                    else contacts.get(BUYER,id);
++                    return (ErrorCode)null;
++                } catch(BusinessException failure) {return failure.error();}
++            });
++            assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();assertThat(action.isDone()).isFalse();
++            jdbc.update(credentials?"UPDATE users SET credential_version=credential_version+1 WHERE id=?":"UPDATE users SET enabled=FALSE WHERE id=?",target);
++            lock.commit();
++            // A counterparty credential change does not disable their current profile; only account disabling revokes it.
++            ErrorCode expected=who.equals("counterparty")?(credentials?null:ErrorCode.FORBIDDEN):ErrorCode.LOGIN_REQUIRED;
++            assertThat(action.get(15,TimeUnit.SECONDS)).isEqualTo(expected);productState("ORDERED",id);
++            assertThat(number("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=?",PRODUCT)).isZero();
++        } finally {pool.shutdownNow();assertThat(pool.awaitTermination(10,TimeUnit.SECONDS)).isTrue();}
++    }
++}
+--- a/src/test/java/com/campus/market/TradeEntryIntegrationTest.java
++++ b/src/test/java/com/campus/market/TradeEntryIntegrationTest.java
+@@ -23,6 +23,8 @@
+ import com.campus.market.module.trade.integration.ProductPurchase;
+ import com.campus.market.module.user.dto.MemberSection;
+ import com.campus.market.module.user.integration.MemberActivityPage;
++import com.campus.market.module.user.service.MemberActivityService;
++import org.springframework.ui.ExtendedModelMap;
+ import static org.assertj.core.api.Assertions.*;
+ import static org.hamcrest.Matchers.*;
+ import static org.mockito.Mockito.*;
+@@ -30,21 +32,18 @@
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+ import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+ 
+-/** A entry contracts: purchase is mocked; the local adapter fixture uses REVIEWS to leave B3 ORDERS real. */
++/** A入口与适配器契约；生产ORDERS、REVIEWS均已有真实适配器。 */
+ @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:a7_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+ @AutoConfigureMockMvc @ActiveProfiles("preview") @Transactional
+-@Import(TradeEntryIntegrationTest.Pages.class)
+ class TradeEntryIntegrationTest {
+     @Autowired MockMvc mvc;
+     @Autowired JdbcTemplate jdbc;
+-    @Autowired FixturePage page;
++    @Autowired ActorAccess access;
++    final FixturePage page=new FixturePage();
+     @MockitoBean ProductPurchase purchases;
+     static final SessionUser BUYER=new SessionUser(630001,"买家",Role.USER);
+     static final SessionUser SELLER=new SessionUser(630002,"卖家",Role.USER);
+ 
+-    @TestConfiguration static class Pages {
+-        @Bean FixturePage fixturePage() { return new FixturePage(); }
+-    }
+     static class FixturePage implements MemberActivityPage {
+         SessionUser actor; PageRequest paging; int calls; String view="test/member-orders";
+         public MemberSection section() { return MemberSection.REVIEWS; }
+@@ -128,10 +127,10 @@
+                 .andExpect(status().isInternalServerError()).andExpect(flash().attributeCount(0));
+     }
+     @Test void memberAdapterGetsOnlyActorAndFixedPageSize() throws Exception {
+-        mvc.perform(get("/user/reviews").param("page","2").session(session(BUYER)))
+-                .andExpect(status().isOk()).andExpect(view().name("test/member-orders"))
+-                .andExpect(content().string(containsString("&lt;script&gt;PRIVATE_SAMPLE&lt;/script&gt;")))
+-                .andExpect(model().attribute("currentUser",BUYER));
++        var model=new ExtendedModelMap();
++        var adapters=new MemberActivityService(java.util.List.of(page),access);
++        assertThat(adapters.render(MemberSection.REVIEWS,BUYER,PageRequest.of(2,null),model)).isEqualTo("test/member-orders");
++        assertThat(model.getAttribute("currentUser")).isEqualTo(BUYER);
+         assertThat(page.actor).isEqualTo(BUYER);assertThat(page.paging).isEqualTo(PageRequest.of(2,null));
+         mvc.perform(get("/user/center").session(session(BUYER))).andExpect(status().isOk())
+                 .andExpect(model().attribute("memberAvailability",hasEntry("orders",true)))
+@@ -147,6 +146,8 @@
+     }
+     @Test void adapterCannotRedirectToArbitraryUrl() throws Exception {
+         page.view="redirect:https://example.invalid";
+-        mvc.perform(get("/user/reviews").session(session(BUYER))).andExpect(status().isInternalServerError());
++        var adapters=new MemberActivityService(java.util.List.of(page),access);
++        assertThatThrownBy(()->adapters.render(MemberSection.REVIEWS,BUYER,PageRequest.of(1,null),new ExtendedModelMap()))
++            .isInstanceOf(IllegalStateException.class);
+     }
+ }
+--- a/src/test/java/com/campus/market/UserAccountIntegrationTest.java
++++ b/src/test/java/com/campus/market/UserAccountIntegrationTest.java
+@@ -262,7 +262,7 @@
+         MockHttpSession session = registerAndLogin("campus_a");
+         mvc.perform(get("/user/center").session(session)).andExpect(status().isOk())
+                 .andExpect(content().string(containsString("编辑资料")))
+-                .andExpect(content().string(containsString("业务待接入")));
++                .andExpect(content().string(containsString("我的评价")));
+         for (String route : List.of("products", "favorites", "wanted", "orders", "reviews")) {
+             mvc.perform(get("/user/" + route)).andExpect(status().isFound()).andExpect(redirectedUrl("/login?required=true"));
+             String expected = switch (route) {
+@@ -270,7 +270,7 @@
+                 case "products" -> "还没有发布商品";
+                 case "wanted" -> "还没有求购记录";
+                 case "orders" -> "还没有订单";
+-                default -> "该模块正在接入";
++                default -> "还没有评价";
+             };
+             mvc.perform(get("/user/" + route).session(session)).andExpect(status().isOk())
+                     .andExpect(content().string(containsString(expected)));

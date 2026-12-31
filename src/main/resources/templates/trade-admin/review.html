@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}"><a class="breadcrumb-link" th:href="@{/admin/trade/reviews}">← 返回评价列表</a><h1>评价管理</h1><article class="my-wanted-card">
+  <p>评价编号：<span th:text="${review.reviewId}"></span>；订单编号：<span th:text="${review.orderId}"></span></p>
+  <p th:text="'评分：' + ${review.score} + '分'"></p><h2>原始评价证据</h2><p th:text="${review.content}"></p>
+  <p th:if="${review.hidden}">该评价已屏蔽。原因：<span th:text="${review.hiddenReason}"></span></p>
+  <p><a class="text-link" th:href="@{/admin/trade/products/{id}(id=${review.productId})}">查看商品处置</a></p>
+  <form th:if="${!review.hidden}" method="post" th:action="@{/admin/trade/reviews/{id}/hide(id=${review.reviewId})}" class="trade-form">
+    <label for="hide-reason">屏蔽原因</label><input id="hide-reason" name="reason" maxlength="300" required>
+    <button class="button" type="submit">屏蔽评价并保留证据</button>
+  </form>
+</article></section></body></html>

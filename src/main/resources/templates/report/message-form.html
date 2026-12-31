@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container member-page wanted-form-page">
+  <a class="breadcrumb-link" th:href="@{/product/detail/{id}(id=${message.productId()})}">← 返回商品详情</a>
+  <div class="profile-card">
+    <p class="eyebrow">校园互助 · 安心交易</p><h1>举报留言</h1>
+    <p class="intro">被举报留言：<strong th:text="${message.content()}">留言内容</strong>（来自 <span th:text="${message.author()}">同学</span>）</p>
+    <form th:action="@{/message/{id}/report(id=${message.id()})}" method="post" class="account-form wanted-form">
+      <fieldset class="form-field report-category">
+        <legend>举报类别 *</legend>
+        <label class="radio-line"><input type="radio" name="category" value="DANGEROUS" required checked>
+          <span class="report-tag report-tag-danger">危险商品</span><span class="detail-hint">违禁、危险或不安全的物品</span></label>
+        <label class="radio-line"><input type="radio" name="category" value="OBSCENE">
+          <span class="report-tag report-tag-obscene">淫秽物品</span><span class="detail-hint">色情低俗、侮辱性内容</span></label>
+        <label class="radio-line"><input type="radio" name="category" value="QUALITY">
+          <span class="report-tag report-tag-quality">伪劣物品</span><span class="detail-hint">假货、严重质量问题</span></label>
+      </fieldset>
+      <div class="form-field"><label for="message-report-reason">举报原因 *</label>
+        <textarea id="message-report-reason" name="reason" rows="5" required maxlength="300" placeholder="请描述这条留言的问题。"></textarea>
+      </div>
+      <div class="inline-actions"><button class="button" type="submit">提交举报</button>
+        <a class="button button-outline" th:href="@{/product/detail/{id}(id=${message.productId()})}">取消</a></div>
+    </form>
+  </div>
+</section></body></html>

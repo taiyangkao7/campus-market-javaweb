@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container member-page wanted-form-page"><a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a><div class="profile-card">
+  <p class="eyebrow">保护校园账号</p><h1>账号安全</h1><p class="intro">领取或更新恢复码，供忘记密码时使用。</p>
+  <div th:replace="~{fragments/recovery-code :: issued}"></div>
+  <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+  <form th:action="@{/user/security/recovery-code}" method="post" class="account-form wanted-form">
+    <div class="form-field"><label for="security-password">当前密码</label><input id="security-password" type="password" name="password" required minlength="8" maxlength="72" autocomplete="current-password"><p th:replace="~{fragments/forms :: fieldError('password')}"></p></div>
+    <p class="detail-hint">生成后旧恢复码立即失效，新码有效 90 天。当前密码和登录会话保持有效。</p>
+    <button class="button" type="submit">生成新的恢复码</button>
+  </form>
+</div></section></body></html>

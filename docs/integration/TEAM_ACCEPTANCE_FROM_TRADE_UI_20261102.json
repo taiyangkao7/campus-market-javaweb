@@ -1,0 +1,43 @@
+{
+  "baseline": "campus-market_trade_ui_20261101.zip",
+  "baselineSha256": "b6ae2012f77cd42cd80ef32295a480b77a355b106e900ca1645c16bd37abb8a2",
+  "srcAndExistingScriptsIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "docs/candidates/B8_CANDIDATE_20261102.json",
+      "before": null,
+      "after": "f85f80be22d1da2dbbb2793882701a7ca47e5034a30d6834dfdfa049589a00c6"
+    },
+    {
+      "path": "scripts/team-acceptance-cases.json",
+      "before": null,
+      "after": "86fa0213fa86e39580a557b676cd09570b1294e3def2ee820cde33074e078394"
+    },
+    {
+      "path": "scripts/team-acceptance.cmd",
+      "before": null,
+      "after": "8dd58e51313bc15e1e7297079a43d6cc8f7b00b5d695a9e08aa0e6e3167b9d82"
+    },
+    {
+      "path": "scripts/team-acceptance.html",
+      "before": null,
+      "after": "33b418f5e724e32f67858bf498554937759e98c432de6e1eb5ed6b15a0a0f603"
+    },
+    {
+      "path": "scripts/team-acceptance.mjs",
+      "before": null,
+      "after": "1870358a96df0d8798d9baa81259306b7be05a1b4cb92b395d3ef51c200b11a1"
+    },
+    {
+      "path": "scripts/team-acceptance.ps1",
+      "before": null,
+      "after": "9970f81c0f153f9c1c2f5a8d913d85ad1c5986f048ec7784eb9a7169c7247222"
+    },
+    {
+      "path": "scripts/test-team-acceptance.mjs",
+      "before": null,
+      "after": "4547ef0d8ec4851d752d07f0208fc594f8a39330b5964f113aeca0b9cdd4a89f"
+    }
+  ]
+}

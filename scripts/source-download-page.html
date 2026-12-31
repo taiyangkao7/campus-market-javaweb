@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <meta name="referrer" content="no-referrer">
+  <title>组内源码下载 · 校园集市</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f2f8f5;color:#244438;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}main{max-width:760px;margin:64px auto;padding:0 24px}a{color:#25745a}header{display:flex;justify-content:space-between;gap:16px;align-items:center}.brand{font-weight:750;text-decoration:none}article{margin-top:28px;padding:32px;background:white;border:1px solid #dcebe2;border-radius:22px;box-shadow:0 12px 40px #24443808}.tag{color:#35765c;font-size:14px}h1{margin:10px 0;font-size:30px;line-height:1.3}.intro{color:#64796f}.details{padding:18px;background:#f6faf7;border-radius:12px}.details p{margin:6px 0}.download{display:inline-block;margin:24px 0 8px;padding:12px 22px;background:#2d8060;color:white;text-decoration:none;border-radius:10px;font-weight:650}code{font-size:13px;overflow-wrap:anywhere}.note{color:#64796f;font-size:14px}li{margin:10px 0}footer{margin:22px 0;color:#64796f;font-size:13px}@media(max-width:480px){main{margin:28px auto;padding:0 16px}article{padding:22px}h1{font-size:25px}header{font-size:14px}}
+  </style>
+</head>
+<body><main>
+  <header><a class="brand" href="/">校园集市 · 组内协作</a><a href="/user/center">返回个人中心</a></header>
+  <article>
+    <div class="tag">@@STATUS@@</div>
+    <h1>下载最新源码包</h1>
+    <p class="intro">@@INTRO@@</p>
+    <div class="details">
+      <p>版本：<strong>@@VERSION@@</strong></p>
+      <p>更新时间：@@PUBLISHED@@（北京时间）</p>
+      <p>构建验证：@@TESTS@@ 项自动测试通过；@@SKIPPED@@ 项 MySQL 专用测试未在本次构建运行</p>
+      <p>文件大小：@@SIZE@@ MB · JDK 25 · Maven Wrapper</p>
+    </div>
+    <a class="download" href="@@DOWNLOAD@@" download="campus-market-starter.zip">下载最新源码 ZIP</a>
+    <p class="note">SHA256：<br><code>@@SHA256@@</code></p>
+    <ol>
+      <li>先保存或提交自己正在开发的代码，再将新版解压到单独目录，比较并合并改动。</li>
+      <li>保留自己的数据库配置。源码包不包含组长电脑上的账号密码和数据库数据。</li>
+      <li>新版发布后，本页会在 60 秒内刷新。下载不会自动修改你电脑上的工程。</li>
+    </ol>
+  </article>
+  <footer>仅限三个已登录的组内管理员访问 · <a href="/team-downloads/latest.json">查看版本信息</a></footer>
+</main></body>
+</html>

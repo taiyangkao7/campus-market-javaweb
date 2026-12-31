@@ -1,0 +1,33 @@
+{
+  "baseline": "campus-market_b_handoff_20261101.zip",
+  "baselineSha256": "d5f0a52a722394dd1f9e4be6b442d7d077b190ef5b18e8c08506c5f403834203",
+  "businessSourceIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpDatabaseGuard.java",
+      "before": null,
+      "after": "c622a87f15432302c2c466f65ecbe16cb6a68461ef4535afb91c802de097a1a0"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpDatabaseGuardTest.java",
+      "before": null,
+      "after": "2ffdc3f1e1711dff5cc9ab7d55f6c468c73ab647601314169722dc468f1aa14b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpLifecycleMySqlTest.java",
+      "before": null,
+      "after": "371dbb76f150680b7cebe0d9420f2235c2a24cc9273fec6d851fa57d7cca4b93"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "before": "4d72bec0d94c08eb3f03210a5ea1d276239604b2719d04d252a858338dd75399",
+      "after": "f121a577a3e3b738d766bd52f5c45f53d98759c8f31b6f9c71aca283f08def9c"
+    },
+    {
+      "path": "scripts/verify-trade-http.ps1",
+      "before": null,
+      "after": "f38350492d4fdb7d903ffb80470fa1f63a9bceef384c8ea0400cf4ae53e55da4"
+    }
+  ]
+}

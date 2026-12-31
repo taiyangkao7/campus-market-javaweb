@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/order/{id}(id=${contact.orderId})}">← 返回订单</a>
+  <h1>交接联系方式</h1><article class="my-wanted-card">
+    <p>对方昵称：<span th:text="${contact.counterpartyNickname}"></span></p>
+    <p th:if="${contact.contact != null}" th:text="${contact.contact}"></p>
+    <p th:if="${contact.contact == null}">对方尚未填写联系方式，请由对方在个人资料中补充。</p>
+    <p>联系方式仅供本次线下交接使用。订单结束、商品被管理下架或任一账号停用后，平台不再开放查询。</p>
+  </article>
+</section></body></html>

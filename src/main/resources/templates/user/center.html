@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="container member-page">
+  <div class="member-welcome">
+    <div class="member-identity"><span class="member-avatar" aria-hidden="true" th:text="${profile.initial()}">同</span><div><p class="eyebrow">MY CAMPUS SPACE</p><h1><span th:text="${profile.nickname}">同学</span>，你好</h1><p class="member-account"><span th:text="${profile.account}">campus_user</span><span class="member-badge" th:text="${currentUser.role.name() == 'ADMIN' ? '管理员' : '校园用户'}">校园用户</span></p></div></div>
+    <a class="button button-outline" th:href="@{/user/profile}"><svg class="icon" aria-hidden="true"><use href="#icon-edit"/></svg>编辑资料</a>
+  </div>
+  <div class="member-section-heading"><div><h2>我的校园生活</h2><p>资料、好物与交易记录，从这里开始。</p></div><a th:href="@{/} + '#market'" class="text-link">去逛校园好物 →</a></div>
+  <div class="member-grid">
+    <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/products}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>交易处置</h3><p>查找商品与占用订单，查看记录并执行管理处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+    <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/reviews}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>评价管理</h3><p>按订单和显示状态筛选，查看原文并处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+    <a th:if="${canDownloadSource == true}" class="member-entry team-download-entry" href="/team-downloads/"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg></span><div><h3>源码下载</h3><p>获取最新源码包，继续开发各自模块</p><span class="entry-status ready">组内专用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+    <a class="member-entry profile-entry" th:href="@{/user/profile}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span><div><h3>个人资料</h3><p>查看账号，修改昵称和联系方式</p><span class="entry-status ready">可以使用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+    <a class="member-entry" th:each="entry : ${memberSections}" th:href="@{${entry.path}}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use th:href="'#' + ${entry.icon}"/></svg></span><div><h3 th:text="${entry.title}">我的商品</h3><p th:text="${entry.description}">查看本人的记录</p><span class="entry-status" th:classappend="${memberAvailability[entry.slug] ? 'ready' : ''}" th:text="${memberAvailability[entry.slug] ? '可以使用' : '业务待接入'}"></span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+  </div>
+  <div class="member-bottom"><div class="privacy-note"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><p>联系方式不会出现在公开列表中。各项记录仅限本人查看。</p></div><form th:action="@{/auth/logout}" method="post"><button type="submit" class="logout-link">退出登录</button></form></div>
+  <p><a class="text-link" th:href="@{/user/security}">账号安全 · 领取或更新恢复码 →</a></p>
+</section>
+</body>
+</html>

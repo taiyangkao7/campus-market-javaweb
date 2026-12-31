@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">后台管理 · 举报</p>
+      <h1>举报受理</h1>
+      <p class="intro">每条举报都必须给出处理结果和说明，系统记录处理人与处理时间；同一人对同一商品在处理前只能提交一条举报。</p>
+    </div>
+  </div>
+
+  <form class="filter-toolbar" method="get" th:action="@{/admin/report/list}">
+    <div class="filter-fields">
+      <label class="filter-field">状态
+        <select name="status" onchange="this.form.submit()">
+          <option value="" th:selected="${selectedStatus == ''}">全部</option>
+          <option value="PENDING" th:selected="${selectedStatus == 'PENDING'}">待处理</option>
+          <option value="PROCESSED" th:selected="${selectedStatus == 'PROCESSED'}">已处理</option>
+          <option value="DISMISSED" th:selected="${selectedStatus == 'DISMISSED'}">不成立</option>
+        </select>
+      </label>
+    </div>
+    <div class="filter-actions"><span class="muted" th:text="'共 ' + ${rows.size()} + ' 条'">共 0 条</span></div>
+  </form>
+
+  <p class="empty-hint" th:if="${rows.isEmpty()}">当前没有举报记录。</p>
+
+  <table class="admin-table" th:if="${!rows.isEmpty()}">
+    <thead>
+      <tr>
+        <th scope="col">编号</th><th scope="col">商品</th><th scope="col">举报人</th><th scope="col">类别</th><th scope="col">原因</th>
+        <th scope="col">状态</th><th scope="col">提交</th><th scope="col">处理留痕</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}">
+        <td th:text="${row.id()}">1</td>
+        <td>
+          <a th:if="${row.targetType() == 'PRODUCT'}" th:href="@{/product/detail/{id}(id=${row.productId()})}" th:text="${row.targetLabel()}">商品</a>
+          <a th:if="${row.targetType() == 'MESSAGE'}" th:href="@{/admin/report/message/{id}(id=${row.messageId()})}" th:text="${row.targetLabel()}">留言</a>
+        </td>
+        <td th:text="${row.reporter()}">举报人</td>
+        <td><span class="report-tag"
+                  th:classappend="${row.category() == 'OBSCENE'} ? ' report-tag-obscene' : (${row.category() == 'QUALITY'} ? ' report-tag-quality' : ' report-tag-danger')"
+                  th:text="${row.category() == 'OBSCENE'} ? '淫秽物品' : (${row.category() == 'QUALITY'} ? '伪劣物品' : '危险商品')">危险商品</span></td>
+        <td th:text="${row.reason()}">原因</td>
+        <td>
+          <span class="badge" th:classappend="${row.status() == 'PENDING'} ? ' badge-off' : ' badge-ok'"
+                th:text="${row.status() == 'PENDING'} ? '待处理' : (${row.status() == 'PROCESSED'} ? '已处理' : '不成立')">待处理</span>
+        </td>
+        <td th:text="${#dates.format(row.createdAt(), 'MM-dd HH:mm')}">10-19 10:00</td>
+        <td>
+          <div th:if="${row.status() != 'PENDING'}">
+            <span th:text="${row.handler()} + ' · ' + ${#dates.format(row.handledAt(), 'MM-dd HH:mm')}">管理员</span>
+            <span class="muted" th:text="${row.handleNote()}">说明</span>
+          </div>
+          <form th:if="${row.status() == 'PENDING'}" method="post" th:action="@{/admin/report/{id}/handle(id=${row.id()})}">
+            <select name="decision" required aria-label="处理结果">
+              <option value="PROCESSED">已处理</option>
+              <option value="DISMISSED">不成立</option>
+            </select>
+            <input type="text" name="note" maxlength="300" required placeholder="处理说明（必填）" aria-label="处理说明">
+            <button class="link-button" type="submit">提交处理</button>
+          </form>
+          <form th:if="${row.status() == 'PENDING'}" method="post"
+                th:action="@{/admin/report/{id}/handle-and-block(id=${row.id()})}"
+                th:onsubmit="return confirm('会立即屏蔽并下架该商品，未完成订单同时关闭，确认吗？');">
+            <input type="text" name="note" maxlength="300" required placeholder="下架原因（必填）" aria-label="下架原因">
+            <button class="link-button button-danger" type="submit">下架并标记已处理</button>
+          </form>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="collection-heading"><div><p class="eyebrow">MY ORDERS</p><h1>我的订单</h1>
+    <p class="intro">查看你的购买和出售记录，继续确认、交接或协商取消。</p></div>
+    <a class="button button-outline" th:href="@{/product/list}">去逛商品</a></div>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}">
+    <h2>还没有订单</h2><p>购买申请或有人申请你的商品后，记录会显示在这里。</p>
+    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
+  </div>
+  <div class="my-wanted-list">
+    <article class="my-wanted-card" th:each="item : ${result.items}">
+      <div class="wanted-card-top">
+        <span class="wanted-badge" th:text="${item.status.label()}"></span>
+        <span th:text="${item.partyRole == 'BUYER' ? '我购买的' : '我出售的'}"></span>
+        <strong class="budget" th:text="'¥' + ${item.priceSnapshot}"></strong>
+      </div>
+      <h2><a th:href="@{/order/{id}(id=${item.id})}" th:text="${item.titleSnapshot}"></a></h2>
+      <p>订单编号：<span th:text="${item.id}"></span></p>
+      <p>买家：<span th:text="${item.buyerNickname}"></span> · 卖家：<span th:text="${item.sellerNickname}"></span></p>
+      <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
+      <div class="inline-actions"><a class="button button-outline" th:href="@{/order/{id}(id=${item.id})}">查看订单与操作</a></div>
+    </article>
+  </div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

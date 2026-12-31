@@ -1,0 +1,90 @@
+{
+  "baseline": "campus-market_db_restart_20261101.zip",
+  "baselineSha256": "e39da1cebd6b3c34abb76501491fa086127ee86c0e3652493268980e67be556e",
+  "productionJavaIdentical": true,
+  "sharedAppCssIdentical": true,
+  "newMigrations": 0,
+  "runtimeLayoutFiles": 11,
+  "changes": [
+    {
+      "path": "src/main/resources/static/css/trade.css",
+      "before": null,
+      "after": "bb7d2aca15b74bdcfe54b00d85d17e951344536f484268b5c25f1c9a64e9f62d"
+    },
+    {
+      "path": "src/main/resources/templates/order/contact.html",
+      "before": "b316b4e53caa41df37ce5cdfd9bcb3787ffa578774982c53214a8136cefce713",
+      "after": "c4b5642d6d0ce848e8e69073de4df95413e5ac5545124ba1cdf5c6599f1fb481"
+    },
+    {
+      "path": "src/main/resources/templates/order/detail.html",
+      "before": "07e0bdb0d80d639e8812ad996cd994e279982b7277e487e1e60845f28d482edc",
+      "after": "fc8338586e4c941b1c591617d52c3567454753fb89c3c4f97eeaf55a85351d30"
+    },
+    {
+      "path": "src/main/resources/templates/order/mine.html",
+      "before": "08297be00f07695df7c75841cce9374aa8b7368a1869f314a45685983b3b6bac",
+      "after": "23534f44ff3feba07badd4a6a8952e214e12aea19eb61444c10a4cb726195cb1"
+    },
+    {
+      "path": "src/main/resources/templates/review/mine.html",
+      "before": "bf59a69d354320e11ce5b0347654ea5901e05c8b7993f21fac1f7b4b98418291",
+      "after": "632c122d39b8628653a39c5d8297efabb3b98f27f328b36e25f552398c0e7585"
+    },
+    {
+      "path": "src/main/resources/templates/review/received.html",
+      "before": "146ec24258538b2a105b36520f6763e908447c78ca22226c4ebb473585da0eaf",
+      "after": "49a3808a888281adf978405a3512f75d071974c248c888db09f98f9b57f36ad7"
+    },
+    {
+      "path": "src/main/resources/templates/review/seller.html",
+      "before": "164f96c8fd6556a2863c2bd6df382b3b7389fd90cdae7dd3690aa2a61c80cd64",
+      "after": "afe39ca4ea473395a2f0549226b84d25de4b57f172aad84fac37d2ee04c254e5"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/product.html",
+      "before": "56e45a4b23f0a1b5ad153baab6ead2f4dcb2d0052ef0448ffb4b8850c3eaf150",
+      "after": "eb09069a1469db8dd2bbf970eceb2f3446e9cbe6ed6fbed06eed7fbbe852aa2c"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/products.html",
+      "before": "3520bd0bb05f99fbd8ef806be8e4132f4eae49fca0b327450086c7102479c74a",
+      "after": "3067b626004565f9f5cf4d26af056f9063a756483e67bd4f37e519bb298be418"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/review.html",
+      "before": "09c599a985612ba27fd34bbcdd86d27251f81cae9dc4077c5e03b6ac34e75c8b",
+      "after": "20d3d3cfb42967fcd17c1fc0f69a130f9c5d01503747b0699c4f6014cb3b6246"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/reviews.html",
+      "before": "3e1fcca1a5307f5992ff71dbd42c703a8fee4597fc8d3da4055a457fdabeb30a",
+      "after": "9c2639f52115115b6dcfc355350506641400257df18288c9bc17d5cb0a2c9fd2"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpAcceptance.java",
+      "before": "1a61d2ef095cf7a21713a10e6d0a98c5564b16baee0cc1c5544ac983721c4ea6",
+      "after": "3e1dfff6de77df61374565a186e59057d44fe8f5090a7f8b07f602fe7b493130"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeLayoutMySqlTest.java",
+      "before": null,
+      "after": "d67a91d3ef24a0e956ffa8ebc7f855406df335f28ae45342d74d1c8703596ea8"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "before": "ec54ea4f1d78c17521aa7e50d482364c39d2613c5ce5919fd1c26a22e03330c2",
+      "after": "457b481acf7366e0d68eecd7416e01fbe32774ae4417788f2ae57b027e674ca8"
+    },
+    {
+      "path": "scripts/verify-trade-layout.mjs",
+      "before": null,
+      "after": "034b7dd124d591fb23104fa61ee48f84218a5642c925757d08ad2e96e97eb3f7"
+    },
+    {
+      "path": "scripts/verify-trade-layout.ps1",
+      "before": null,
+      "after": "c2b8097e3e2658fdfba3ab4b93728706ee3e8dda845d8ecedbd0e451c9ac5c65"
+    }
+  ]
+}

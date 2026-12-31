@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="collection-heading"><div><p class="eyebrow">TRADE MANAGEMENT</p><h1>交易处置</h1>
+    <p class="intro">查找商品、查看当前占用订单，进入详情后填写原因进行处置。</p></div></div>
+  <p><a class="text-link" th:href="@{/admin/trade/reviews}">前往评价管理</a></p>
+  <form method="get" th:action="@{/admin/trade/products}" class="account-form wanted-form trade-form">
+    <div class="wanted-form-row">
+      <div class="form-field"><label for="trade-state">交易状态</label><select id="trade-state" name="tradeStatus">
+        <option value="all" th:selected="${filters.tradeStatus == 'all'}">全部交易状态</option>
+        <option th:each="state : ${tradeStates}" th:value="${state.name()}" th:text="${state.label()}" th:selected="${filters.tradeStatus == state.name()}"></option>
+      </select></div>
+      <div class="form-field"><label for="audit-state">审核状态</label><select id="audit-state" name="auditStatus">
+        <option value="all" th:selected="${filters.auditStatus == 'all'}">全部审核状态</option>
+        <option th:each="state : ${auditStates}" th:value="${state.name()}" th:text="${state.label()}" th:selected="${filters.auditStatus == state.name()}"></option>
+      </select></div>
+    </div>
+    <div class="wanted-form-row">
+      <div class="form-field"><label for="trade-product-id">商品编号（选填）</label><input id="trade-product-id" name="productId" type="number" min="1" step="1" th:value="${filters.productId}"></div>
+      <div class="form-field"><label for="trade-keyword">商品标题（选填）</label><input id="trade-keyword" name="keyword" maxlength="100" th:value="${filters.keyword}" placeholder="输入标题中的文字"></div>
+    </div>
+    <div class="inline-actions"><button class="button" type="submit">查找商品</button><a class="button button-outline" th:href="@{/admin/trade/products}">重置筛选</a></div>
+  </form>
+  <p>符合条件：<span th:text="${result.total}"></span>件商品</p>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的商品</h2>
+    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
+  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
+    <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.tradeStatus.label()}"></span><span th:text="${item.auditStatus.label()}"></span></div>
+    <h2 th:text="${item.title}"></h2><p>商品编号：<span th:text="${item.productId}"></span>；价格：¥<span th:text="${#numbers.formatDecimal(item.price,1,2)}"></span></p>
+    <p>卖家：<span th:text="${item.sellerNickname}"></span><span th:if="${!item.sellerEnabled}">（账号已停用）</span></p>
+    <p th:if="${item.currentOrderId != null}">当前占用订单：<span th:text="${item.currentOrderId}"></span><span th:if="${item.currentOrderStatus != null}" th:text="${' · ' + item.currentOrderStatus.label()}"></span></p>
+    <p>更新时间：<time th:text="${#temporals.format(item.updatedAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+    <a class="button button-outline" th:href="@{/admin/trade/products/{id}(id=${item.productId})}">查看记录与处置</a>
+  </article></div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

@@ -1,0 +1,58 @@
+{
+  "baseline": "campus-market_team_acceptance_20261102.zip",
+  "baselineSha256": "17e70924d2f88f15706921929899ed131f40c807a0c9256e1a76da9e4fa3db0c",
+  "productionSourceIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "docs/candidates/B8_CANDIDATE_20261103.json",
+      "before": null,
+      "after": "b884cfb8ac0ab36ea9d80064e34c77a2471f3f4b0adf975186d453465fcc3518"
+    },
+    {
+      "path": "scripts/team-acceptance.mjs",
+      "before": "1870358a96df0d8798d9baa81259306b7be05a1b4cb92b395d3ef51c200b11a1",
+      "after": "9fb402f3205b8419c92c75252f1e5fa84da2fb028fb8a388bc40d8ed9b465358"
+    },
+    {
+      "path": "scripts/verify-trade-db-restart.ps1",
+      "before": "d70c283c58536893b842b1a6939142481cf92e001cc4454239646c0f7ab3180b",
+      "after": "93f80f768d41359d8ac55a720974c7daada3f2ba4cd4a7f1daab39b456ab343c"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateDatabasePathsTest.java",
+      "before": null,
+      "after": "a8315ae625669cf4b8452e636cb813acb9b63938c770aa0b59e75cde597e49b4"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlInstance.java",
+      "before": "ce796259577532a0a17d32cab8b9c0ee2f83186ed55d30e3ed271f516eb1f226",
+      "after": "394ed8fe32b424b1902f4b33c9617992d835dcf6a122869beb9a9d4145660552"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PrivateMySqlPaths.java",
+      "before": null,
+      "after": "c80ef6eccc223c659b08e0394dccd0f4f6a30c6005ad53b650576ef356c16d8b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java",
+      "before": "2d9dfc6bc4943cb37793ab03448a4fc5aaf81bd7a72c47768a1952cfb05ca485",
+      "after": "5a3a5abe36f34743f5ef50e04de7c65987fb1f5af2b57a9ce09e54ec2fbeb86f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpAcceptance.java",
+      "before": "3e1dfff6de77df61374565a186e59057d44fe8f5090a7f8b07f602fe7b493130",
+      "after": "22af6ad3f69bc6d1aaf218f4d14ff9d77a86b0f3b32b21e08f74fd86641d8427"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpConnectionSettings.java",
+      "before": null,
+      "after": "4f71e451049e078c39ea37ad90274d179dbb1a5520f65c91000b9d485227db69"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeHttpConnectionSettingsTest.java",
+      "before": null,
+      "after": "e5324fab45d80e4bdb2977893e96cf10ab99f105aea7fa7f0e5be4143e7e9c4e"
+    }
+  ]
+}

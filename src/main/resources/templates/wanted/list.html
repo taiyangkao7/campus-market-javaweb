@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container collection-page">
+  <div class="collection-heading"><div><p class="eyebrow">CAMPUS WISHES</p><h1>求购广场</h1><p class="intro">写下你需要的，也许同学手里正好有。</p></div><div class="inline-actions"><a class="text-link" th:href="@{/user/wanted}">我的求购</a><a class="button" th:href="@{/wanted/new}">发布求购</a></div></div>
+  <form th:action="@{/wanted/list}" method="get" class="wanted-filters">
+    <label class="wide-field">关键词<input type="search" name="keyword" maxlength="80" placeholder="寻找同学的需求…" th:value="${search.keyword}"></label>
+    <label>分类<select name="categoryId"><option value="">全部分类</option><option th:each="entry : ${dictionaries.categories}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${search.categoryId == entry.id}"></option></select></label>
+    <label>校园区域<select name="areaId"><option value="">全部区域</option><option th:each="entry : ${dictionaries.areas}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${search.areaId == entry.id}"></option></select></label>
+    <label>最低预算<input name="minBudget" type="number" min="0" max="99999999.99" step="0.01" th:value="${search.minBudget}"></label><label>最高预算<input name="maxBudget" type="number" min="0" max="99999999.99" step="0.01" th:value="${search.maxBudget}"></label>
+    <div class="inline-actions"><button type="submit" class="button button-small">筛选</button><a class="text-link" th:href="@{/wanted/list}">清除筛选</a></div>
+  </form>
+  <p class="results-caption" th:text="'共 ' + ${result.total} + ' 条求购 · 最新发布优先'"></p>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>暂无符合条件的求购</h2><p>换个筛选条件，或者发布你的第一条需求。</p><a class="text-link" th:href="@{/wanted/list}">清除筛选并返回第一页</a></div>
+  <div class="wanted-grid"><article class="wanted-card" th:each="post : ${result.items}"><div class="wanted-card-top"><span class="wanted-badge">求购中</span><span class="budget" th:text="'预算 ¥' + ${post.budget}"></span></div><h2><a th:href="@{/wanted/detail/{id}(id=${post.id})}" th:text="${post.title}"></a></h2><p class="wanted-excerpt" th:text="${post.description}"></p><div class="wanted-meta"><span th:text="${post.categoryName} + ' · ' + ${post.areaName}"></span><span th:text="${post.ownerNickname}"></span><time th:datetime="${post.createdAt}" th:text="${#temporals.format(post.createdAt,'yyyy-MM-dd')}"></time></div><a class="text-link" th:href="@{/wanted/detail/{id}(id=${post.id})}">查看需求 →</a></article></div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

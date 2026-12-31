@@ -1,0 +1,685 @@
+--- a/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
+@@ -20,10 +20,37 @@
+ public class TradeModerationController {
+     private final SessionManager sessions;private final ActorAccess access;
+     private final TradeStateService states;private final TradeModerationRepository rows;private final ReviewService reviews;
+-    public TradeModerationController(SessionManager sessions,ActorAccess access,TradeStateService states,TradeModerationRepository rows,ReviewService reviews) {
+-        this.sessions=sessions;this.access=access;this.states=states;this.rows=rows;this.reviews=reviews;
++    private final TradeModerationQueryService queries;
++    public TradeModerationController(SessionManager sessions,ActorAccess access,TradeStateService states,TradeModerationRepository rows,ReviewService reviews,TradeModerationQueryService queries) {
++        this.sessions=sessions;this.access=access;this.states=states;this.rows=rows;this.reviews=reviews;this.queries=queries;
+     }
+     @ModelAttribute void noStore(HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
++    @GetMapping("/admin/trade/products")
++    public String products(@RequestParam(defaultValue="all") String tradeStatus,@RequestParam(defaultValue="all") String auditStatus,
++            @RequestParam(required=false) Long productId,@RequestParam(required=false) String keyword,
++            @RequestParam(required=false) Integer page,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request,"tradeStatus","auditStatus","productId","keyword","page");
++        var result=queries.products(sessions.require(request),tradeStatus,auditStatus,productId,keyword,page);
++        var filters=result.filters();
++        model.addAttribute("result",result.products());model.addAttribute("filters",filters);
++        model.addAttribute("tradeStates",com.campus.market.common.status.ProductTradeStatus.values());
++        model.addAttribute("auditStates",com.campus.market.common.status.AuditStatus.values());
++        model.addAttribute("navigation",PageNavigation.of(result.products(),n->{
++            var url=UriComponentsBuilder.fromPath("/admin/trade/products").queryParam("tradeStatus",filters.tradeStatus())
++                .queryParam("auditStatus",filters.auditStatus()).queryParam("page",n);
++            if(filters.productId()!=null) url.queryParam("productId",filters.productId());
++            if(!filters.keyword().isEmpty()) url.queryParam("keyword",filters.keyword());
++            return url.build().encode().toUriString();
++        }));
++        model.addAttribute("pageTitle","交易处置");model.addAttribute("activeNav","admin-trades");return "trade-admin/products";
++    }
++    @GetMapping("/api/admin/trade/products") @ResponseBody
++    public ApiResponse<?> productsApi(@RequestParam(defaultValue="all") String tradeStatus,@RequestParam(defaultValue="all") String auditStatus,
++            @RequestParam(required=false) Long productId,@RequestParam(required=false) String keyword,
++            @RequestParam(required=false) Integer page,HttpServletRequest request) {
++        OrderApiController.fields(request,"tradeStatus","auditStatus","productId","keyword","page");
++        return ApiResponse.success(queries.products(sessions.require(request),tradeStatus,auditStatus,productId,keyword,page).products());
++    }
+     @GetMapping("/admin/trade/reviews")
+     public String reviews(@RequestParam(defaultValue="all") String visibility,@RequestParam(required=false) Long orderId,
+             @RequestParam(required=false) Integer page,HttpServletRequest request,Model model) {
+@@ -52,7 +79,7 @@
+         OrderApiController.fields(request);access.admin(sessions.require(request));
+         if(id<=0) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
+         model.addAttribute("product",rows.product(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND)));
+-        model.addAttribute("history",rows.history(id));model.addAttribute("pageTitle","交易管理处置");
++        model.addAttribute("history",rows.history(id));model.addAttribute("pageTitle","交易管理处置");model.addAttribute("activeNav","admin-trades");
+         return "trade-admin/product";
+     }
+     @PostMapping(value="/admin/trade/products/{id}/force-off-shelf",consumes="application/x-www-form-urlencoded")
+--- a/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
+@@ -46,11 +46,12 @@
+                 rs.getBoolean("hidden")?null:rs.getString("content"),rs.getBoolean("hidden"),time(rs)),actor,page.size(),page.offset());
+         return PageResult.of(items,total,page);
+     }
++    // Seller-controlled product deletion must not remove completed transaction reviews or alter reputation.
+     private static final String PUBLIC_FROM="""
+         FROM reviews r JOIN orders o ON o.id=r.order_id JOIN products p ON p.id=o.product_id
+         JOIN users s ON s.id=o.seller_id JOIN users b ON b.id=r.author_id
+         WHERE o.seller_id=? AND o.status='COMPLETED' AND r.hidden=FALSE
+-        AND p.audit_status='APPROVED' AND p.deleted_at IS NULL AND s.enabled=TRUE
++        AND p.audit_status='APPROVED' AND s.enabled=TRUE
+         """;
+     public boolean sellerExists(long id) {
+         return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getLong(1),id).isEmpty();
+--- a/src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java
+@@ -4,6 +4,8 @@
+ import java.util.*;
+ import org.springframework.jdbc.core.JdbcTemplate;
+ import org.springframework.stereotype.Repository;
++import com.campus.market.common.page.*;
++import com.campus.market.common.status.*;
+ 
+ /** B模块的管理处置证据；C后台调用同一事务服务。 */
+ @Repository
+@@ -12,6 +14,30 @@
+     public TradeModerationRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+     public record ProductView(long productId,String title,String auditStatus,String tradeStatus,Long currentOrderId) {}
+     public record Entry(long id,String action,long actorId,String reason,OffsetDateTime createdAt) {}
++    public record ProductFilters(String tradeStatus,String auditStatus,Long productId,String keyword) {}
++    public record ListedProduct(long productId,String title,java.math.BigDecimal price,String sellerNickname,
++            boolean sellerEnabled,AuditStatus auditStatus,ProductTradeStatus tradeStatus,
++            Long currentOrderId,OrderStatus currentOrderStatus,OffsetDateTime updatedAt) {}
++    public PageResult<ListedProduct> products(ProductFilters filters,PageRequest page) {
++        String from=" FROM products p JOIN users s ON s.id=p.seller_id LEFT JOIN orders o ON o.id=p.current_order_id AND o.product_id=p.id WHERE p.deleted_at IS NULL";
++        var args=new ArrayList<Object>();
++        if(!"all".equals(filters.tradeStatus())) {from+=" AND p.trade_status=?";args.add(filters.tradeStatus());}
++        if(!"all".equals(filters.auditStatus())) {from+=" AND p.audit_status=?";args.add(filters.auditStatus());}
++        if(filters.productId()!=null) {from+=" AND p.id=?";args.add(filters.productId());}
++        if(!filters.keyword().isEmpty()) {
++            from+=" AND p.title LIKE ? ESCAPE '!'";
++            args.add("%"+filters.keyword().replace("!","!!").replace("%","!%").replace("_","!_")+"%");
++        }
++        long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*)"+from,Long.class,args.toArray()));
++        args.add(page.size());args.add(page.offset());
++        var items=jdbc.query("SELECT p.id,p.title,p.price,s.nickname,s.enabled,p.audit_status,p.trade_status,p.current_order_id,o.status AS order_status,p.updated_at"+from+
++            " ORDER BY p.updated_at DESC,p.id DESC LIMIT ? OFFSET ?",(rs,n)->new ListedProduct(
++                rs.getLong("id"),rs.getString("title"),rs.getBigDecimal("price"),rs.getString("nickname"),rs.getBoolean("enabled"),
++                AuditStatus.valueOf(rs.getString("audit_status")),ProductTradeStatus.valueOf(rs.getString("trade_status")),
++                rs.getObject("current_order_id",Long.class),rs.getString("order_status")==null?null:OrderStatus.valueOf(rs.getString("order_status")),
++                rs.getObject("updated_at",LocalDateTime.class).atOffset(ZoneOffset.ofHours(8))),args.toArray());
++        return PageResult.of(items,total,page);
++    }
+     public Optional<ProductView> product(long id) {
+         return jdbc.query("SELECT * FROM products WHERE id=?",(rs,n)->new ProductView(rs.getLong("id"),rs.getString("title"),
+             rs.getString("audit_status"),rs.getString("trade_status"),rs.getObject("current_order_id",Long.class)),id).stream().findFirst();
+--- a/src/main/java/com/campus/market/module/trade/service/TradeModerationQueryService.java
++++ b/src/main/java/com/campus/market/module/trade/service/TradeModerationQueryService.java
+@@ -0,0 +1,37 @@
++package com.campus.market.module.trade.service;
++
++import java.util.Arrays;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++import com.campus.market.common.api.ErrorCode;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.common.page.*;
++import com.campus.market.common.status.*;
++import com.campus.market.module.trade.repository.TradeModerationRepository;
++
++/** 管理交易处置的只读查询；写入沿用TradeStateService。 */
++@Service
++public class TradeModerationQueryService {
++    private final ActorAccess access;
++    private final TradeModerationRepository rows;
++    public TradeModerationQueryService(ActorAccess access,TradeModerationRepository rows) {
++        this.access=access;this.rows=rows;
++    }
++    public record ProductPage(TradeModerationRepository.ProductFilters filters,PageResult<TradeModerationRepository.ListedProduct> products) {}
++    @Transactional(readOnly=true)
++    public ProductPage products(SessionUser actor,String tradeStatus,String auditStatus,Long productId,String keyword,Integer page) {
++        access.admin(actor);
++        if(!valid(tradeStatus,ProductTradeStatus.values()) || !valid(auditStatus,AuditStatus.values()) ||
++                (productId!=null && productId<=0)) throw invalid();
++        String term=keyword==null?"":keyword.strip();
++        if(term.length()>100 || (keyword!=null && keyword.codePoints().anyMatch(Character::isISOControl))) throw invalid();
++        var paging=PageRequest.of(page,null);
++        var filters=new TradeModerationRepository.ProductFilters(tradeStatus,auditStatus,productId,term);
++        return new ProductPage(filters,rows.products(filters,paging));
++    }
++    private static boolean valid(String value,Enum<?>[] allowed) {
++        return "all".equals(value) || Arrays.stream(allowed).anyMatch(item->item.name().equals(value));
++    }
++    private static BusinessException invalid() {return new BusinessException(ErrorCode.INVALID_ARGUMENT);}
++}
+--- a/src/main/resources/templates/trade-admin/product.html
++++ b/src/main/resources/templates/trade-admin/product.html
+@@ -1,6 +1,8 @@
+ <!DOCTYPE html>
+ <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+-<body><section class="container member-page collection-page"><h1>商品交易管理</h1>
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/admin/trade/products}">← 返回交易处置列表</a>
++  <h1>商品交易管理</h1>
+   <article class="my-wanted-card"><h2 th:text="${product.title}"></h2>
+     <p>商品编号：<span th:text="${product.productId}"></span></p>
+     <p>审核状态：<span th:text="${product.auditStatus}"></span>；交易状态：<span th:text="${product.tradeStatus}"></span></p>
+@@ -12,7 +14,7 @@
+     </form>
+     <p th:if="${product.auditStatus == 'BLOCKED'}">商品已处于管理屏蔽状态。</p>
+   </article>
+-  <article class="my-wanted-card"><h2>管理处置记录</h2><ol><li th:each="entry : ${history}">
++  <article class="my-wanted-card"><h2>管理处置记录</h2><p th:if="${#lists.isEmpty(history)}">暂无管理处置记录</p><ol><li th:each="entry : ${history}">
+     <span th:text="${entry.action}"></span><time th:text="${#temporals.format(entry.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
+     <p th:text="${entry.reason}"></p></li></ol></article>
+ </section></body></html>
+--- a/src/main/resources/templates/trade-admin/products.html
++++ b/src/main/resources/templates/trade-admin/products.html
+@@ -0,0 +1,37 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
++  <div class="collection-heading"><div><p class="eyebrow">TRADE MANAGEMENT</p><h1>交易处置</h1>
++    <p class="intro">查找商品、查看当前占用订单，进入详情后填写原因进行处置。</p></div></div>
++  <p><a class="text-link" th:href="@{/admin/trade/reviews}">前往评价管理</a></p>
++  <form method="get" th:action="@{/admin/trade/products}" class="account-form wanted-form">
++    <div class="wanted-form-row">
++      <div class="form-field"><label for="trade-state">交易状态</label><select id="trade-state" name="tradeStatus">
++        <option value="all" th:selected="${filters.tradeStatus == 'all'}">全部交易状态</option>
++        <option th:each="state : ${tradeStates}" th:value="${state.name()}" th:text="${state.label()}" th:selected="${filters.tradeStatus == state.name()}"></option>
++      </select></div>
++      <div class="form-field"><label for="audit-state">审核状态</label><select id="audit-state" name="auditStatus">
++        <option value="all" th:selected="${filters.auditStatus == 'all'}">全部审核状态</option>
++        <option th:each="state : ${auditStates}" th:value="${state.name()}" th:text="${state.label()}" th:selected="${filters.auditStatus == state.name()}"></option>
++      </select></div>
++    </div>
++    <div class="wanted-form-row">
++      <div class="form-field"><label for="trade-product-id">商品编号（选填）</label><input id="trade-product-id" name="productId" type="number" min="1" step="1" th:value="${filters.productId}"></div>
++      <div class="form-field"><label for="trade-keyword">商品标题（选填）</label><input id="trade-keyword" name="keyword" maxlength="100" th:value="${filters.keyword}" placeholder="输入标题中的文字"></div>
++    </div>
++    <div class="inline-actions"><button class="button" type="submit">查找商品</button><a class="button button-outline" th:href="@{/admin/trade/products}">重置筛选</a></div>
++  </form>
++  <p>符合条件：<span th:text="${result.total}"></span>件商品</p>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的商品</h2>
++    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.tradeStatus.label()}"></span><span th:text="${item.auditStatus.label()}"></span></div>
++    <h2 th:text="${item.title}"></h2><p>商品编号：<span th:text="${item.productId}"></span>；价格：¥<span th:text="${#numbers.formatDecimal(item.price,1,2)}"></span></p>
++    <p>卖家：<span th:text="${item.sellerNickname}"></span><span th:if="${!item.sellerEnabled}">（账号已停用）</span></p>
++    <p th:if="${item.currentOrderId != null}">当前占用订单：<span th:text="${item.currentOrderId}"></span><span th:if="${item.currentOrderStatus != null}" th:text="${' · ' + item.currentOrderStatus.label()}"></span></p>
++    <p>更新时间：<time th:text="${#temporals.format(item.updatedAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
++    <a class="button button-outline" th:href="@{/admin/trade/products/{id}(id=${item.productId})}">查看记录与处置</a>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/trade-admin/reviews.html
++++ b/src/main/resources/templates/trade-admin/reviews.html
+@@ -2,6 +2,7 @@
+ <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+ <body><section class="container member-page collection-page">
+   <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
++  <p><a class="text-link" th:href="@{/admin/trade/products}">前往交易处置</a></p>
+   <div class="collection-heading"><div><p class="eyebrow">REVIEW MANAGEMENT</p><h1>评价管理</h1>
+     <p class="intro">筛选评价后查看原文证据，屏蔽时需填写原因。</p></div></div>
+   <form method="get" th:action="@{/admin/trade/reviews}" class="account-form wanted-form">
+--- a/src/main/resources/templates/user/center.html
++++ b/src/main/resources/templates/user/center.html
+@@ -8,6 +8,7 @@
+   </div>
+   <div class="member-section-heading"><div><h2>我的校园生活</h2><p>资料、好物与交易记录，从这里开始。</p></div><a th:href="@{/} + '#market'" class="text-link">去逛校园好物 →</a></div>
+   <div class="member-grid">
++    <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/products}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>交易处置</h3><p>查找商品与占用订单，查看记录并执行管理处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/reviews}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>评价管理</h3><p>按订单和显示状态筛选，查看原文并处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a th:if="${canDownloadSource == true}" class="member-entry team-download-entry" href="/team-downloads/"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg></span><div><h3>源码下载</h3><p>获取最新源码包，继续开发各自模块</p><span class="entry-status ready">组内专用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a class="member-entry profile-entry" th:href="@{/user/profile}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span><div><h3>个人资料</h3><p>查看账号，修改昵称和联系方式</p><span class="entry-status ready">可以使用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+--- a/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
+@@ -65,15 +65,36 @@
+             .andExpect(jsonPath("$.data.items[0].orderId").doesNotExist()).andExpect(jsonPath("$.data.items[0].reviewId").doesNotExist())
+             .andExpect(content().string(not(containsString("PRIVATE_"))));
+     }
+-    @Test void publicListAndSummaryExcludeHiddenDeletedBlockedAndUnfinishedTransactions() throws Exception {
++    @Test void publicListAndSummaryKeepDeletedProductsButExcludeHiddenBlockedAndUnfinishedTransactions() throws Exception {
+         review(5,"VISIBLE_ONLY");var hidden=review(1,"HIDDEN_ONLY");reviews.hide(ADMIN,hidden.review(),"屏蔽");
+-        var deleted=review(1,"DELETED_ONLY");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
++        var deleted=review(1,"DELETED_PRODUCT_REVIEW");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
+         var blocked=review(1,"BLOCKED_ONLY");states.forceOffShelf(ADMIN,blocked.product(),"屏蔽商品");
+         var unfinished=review(1,"UNFINISHED_ONLY");jdbc.update("UPDATE orders SET status='REJECTED' WHERE id=?",unfinished.order());
+         mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("VISIBLE_ONLY")))
+-            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(not(containsString("DELETED_ONLY"))))
++            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(containsString("DELETED_PRODUCT_REVIEW")))
+             .andExpect(content().string(not(containsString("BLOCKED_ONLY")))).andExpect(content().string(not(containsString("UNFINISHED_ONLY"))));
+-        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(1);assertThat(summary.averageScore()).isEqualByComparingTo("5.0");
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);assertThat(summary.averageScore()).isEqualByComparingTo("3.0");
++    }
++    @Test void sellerDeletingACompletedOneStarProductCannotRemoveItsReviewOrImproveTheirAverage() throws Exception {
++        review(5,"FIVE_STAR_REVIEW");var low=review(1,"ONE_STAR_REVIEW_MUST_REMAIN");
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isEqualByComparingTo("3.0");
++        mvc.perform(post("/product/"+low.product()+"/delete").session(session(SELLER)).with(csrf()))
++            .andExpect(status().is3xxRedirection());
++        assertThat(jdbc.queryForObject("SELECT deleted_at FROM products WHERE id=?",java.sql.Timestamp.class,low.product())).isNotNull();
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,low.order())).isEqualTo("COMPLETED");
++        assertThat(jdbc.queryForObject("SELECT hidden FROM reviews WHERE id=?",Boolean.class,low.review())).isFalse();
++        mvc.perform(get("/product/detail/"+low.product())).andExpect(status().isNotFound());
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
++            .andExpect(jsonPath("$.data.items[0].score").value(1)).andExpect(jsonPath("$.data.items[0].content").value("ONE_STAR_REVIEW_MUST_REMAIN"));
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("ONE_STAR_REVIEW_MUST_REMAIN")));
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(content().string(containsString("3.0")));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);
++        assertThat(summary.averageScore()).isEqualByComparingTo("3.0");
++        reviews.hide(ADMIN,low.review(),"管理员确认屏蔽");
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isEqualTo(1);
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isEqualByComparingTo("5.0");
++        assertThat(reviews.evidence(ADMIN,low.review()).content()).isEqualTo("ONE_STAR_REVIEW_MUST_REMAIN");
++        assertThat(reviews.evidence(ADMIN,low.review()).hiddenReason()).isEqualTo("管理员确认屏蔽");
+     }
+     @Test void emptyDisabledAndMissingSellersHaveExplicitResults() throws Exception {
+         mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("暂无公开评价")));
+--- a/src/test/java/com/campus/market/StatisticsChartIntegrationTest.java
++++ b/src/test/java/com/campus/market/StatisticsChartIntegrationTest.java
+@@ -162,6 +162,11 @@
+ 
+     @Test
+     void resetHidesOlderDataButKeepsNewerOne() throws Exception {
++        // 本用例的清零前数据必须在过去，不能依赖运行时已经过当天10点。
++        jdbc.update("UPDATE products SET created_at = ? WHERE id IN (201, 202, 203, 204)",
++                Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
++        mvc.perform(get("/admin/statistics/chart-data").param("days", "7"))
++                .andExpect(jsonPath("$.data.totals.productTotal").value(4));
+         mvc.perform(post("/admin/statistics/reset").session(session(2, Role.ADMIN)).with(csrf()))
+                 .andExpect(status().is3xxRedirection())
+                 .andExpect(redirectedUrl("/admin/statistics?days=14"));
+--- a/src/test/java/com/campus/market/TradeModerationEntryMySqlIntegrationTest.java
++++ b/src/test/java/com/campus/market/TradeModerationEntryMySqlIntegrationTest.java
+@@ -0,0 +1,22 @@
++package com.campus.market;
++
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import static org.assertj.core.api.Assertions.*;
++
++@SpringBootTest(properties={
++    "spring.datasource.url=jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_market_b1_test?connectionTimeZone=Asia/Shanghai",
++    "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver","spring.flyway.enabled=true",
++    "spring.sql.init.mode=never","market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles(value="mysql",inheritProfiles=false)
++@EnabledIfSystemProperty(named="trade.moderation.entries.mysql",matches="true")
++class TradeModerationEntryMySqlIntegrationTest extends TradeModerationEntryWebIntegrationTest {
++    @BeforeAll static void guard(@Autowired JdbcTemplate jdbc) {
++        assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo("campus_market_b1_test");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='013' AND success=TRUE",Long.class)).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/TradeModerationEntryWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/TradeModerationEntryWebIntegrationTest.java
+@@ -0,0 +1,188 @@
++package com.campus.market;
++
++import java.util.*;
++import org.junit.jupiter.api.*;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.mock.web.MockHttpSession;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.exception.BusinessException;
++import com.campus.market.common.status.Role;
++import com.campus.market.module.trade.service.*;
++import static org.assertj.core.api.Assertions.*;
++import static org.hamcrest.Matchers.*;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++
++@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:trade_moderation_entries;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
++    "market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@AutoConfigureMockMvc @ActiveProfiles("preview") @Transactional
++class TradeModerationEntryWebIntegrationTest {
++    static final SessionUser SELLER=new SessionUser(970001,"处置卖家",Role.USER),BUYER=new SessionUser(970002,"处置买家",Role.USER),
++        ADMIN=new SessionUser(970003,"处置管理员",Role.ADMIN);
++    static final String PAGE="/admin/trade/products",API="/api/admin/trade/products";
++    @Autowired MockMvc mvc;@Autowired JdbcTemplate jdbc;@Autowired TradeStateService states;
++    @Autowired TradeModerationQueryService queries;
++    long nextProduct,initial;
++    @BeforeEach void data() {
++        jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(970001,'PRIVATE_SELLER_ACCOUNT','PRIVATE_HASH','处置卖家','USER','PRIVATE_SELLER_CONTACT'),(970002,'PRIVATE_BUYER_ACCOUNT','PRIVATE_HASH','处置买家','USER','PRIVATE_BUYER_CONTACT'),(970003,'PRIVATE_ADMIN_ACCOUNT','PRIVATE_HASH','处置管理员','ADMIN',NULL)");
++        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(970099,'处置测试区')");
++        nextProduct=970010;initial=product("默认教材");
++    }
++    long product(String title) {
++        long id=nextProduct++;
++        jdbc.update("INSERT INTO products(id,seller_id,title,category_id,area_id,building_number,price,description,audit_status,trade_status) VALUES(?,970001,?,1,970099,15,12.50,'合成测试','APPROVED','ON_SALE')",id,title);
++        return id;
++    }
++    long waiting(long product) {long order=states.createOrder(BUYER,product).orderId();states.acceptOrder(SELLER,order);return order;}
++    MockHttpSession session(SessionUser actor) {var s=new MockHttpSession();s.setAttribute(SessionKeys.CURRENT_USER,actor);return s;}
++    String route(long product) {return PAGE+"/"+product;}
++    @Test void onlyCurrentAdministratorsCanReadOrSeeTheCenterEntry() throws Exception {
++        mvc.perform(get(PAGE)).andExpect(redirectedUrl("/login?required=true"));
++        mvc.perform(get(API)).andExpect(status().isUnauthorized());
++        for(var actor:List.of(SELLER,BUYER)) {
++            mvc.perform(get(PAGE).session(session(actor))).andExpect(status().isForbidden());
++            mvc.perform(get(API).session(session(actor))).andExpect(status().isForbidden());
++        }
++        mvc.perform(get("/user/center").session(session(ADMIN))).andExpect(content().string(containsString("href=\""+PAGE+"\"")));
++        mvc.perform(get("/user/center").session(session(BUYER))).andExpect(content().string(not(containsString("href=\""+PAGE+"\""))));
++        mvc.perform(get(PAGE).session(session(ADMIN))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
++        mvc.perform(get(API).session(session(ADMIN))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
++    }
++    @Test void serviceChecksDatabaseRoleEnabledStateAndCredentialVersion() throws Exception {
++        assertThatThrownBy(()->queries.products(BUYER,"all","all",null,null,1)).isInstanceOf(BusinessException.class);
++        jdbc.update("UPDATE users SET role='USER' WHERE id=?",ADMIN.id());
++        mvc.perform(get(API).session(session(ADMIN))).andExpect(status().isForbidden());
++        assertThatThrownBy(()->queries.products(ADMIN,"all","all",null,null,1)).isInstanceOf(BusinessException.class);
++        jdbc.update("UPDATE users SET role='ADMIN',credential_version=credential_version+1 WHERE id=?",ADMIN.id());
++        mvc.perform(get(API).session(session(ADMIN))).andExpect(status().isUnauthorized());
++        assertThatThrownBy(()->queries.products(ADMIN,"all","all",null,null,1)).isInstanceOf(BusinessException.class);
++        jdbc.update("UPDATE users SET credential_version=0,enabled=FALSE WHERE id=?",ADMIN.id());
++        mvc.perform(get(API).session(session(ADMIN))).andExpect(status().isUnauthorized());
++        assertThatThrownBy(()->queries.products(ADMIN,"all","all",null,null,1)).isInstanceOf(BusinessException.class);
++    }
++    @Test void filtersComposeAcrossTradeAuditProductAndTitleAndOmitDeletedProducts() throws Exception {
++        long ordered=product("目标教材"),order=waiting(ordered),pending=product("待审教材"),deleted=product("已删除教材");
++        jdbc.update("UPDATE products SET audit_status='PENDING' WHERE id=?",pending);
++        jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted);
++        mvc.perform(get(API).session(session(ADMIN))).andExpect(jsonPath("$.data.total").value(3));
++        mvc.perform(get(API).session(session(ADMIN)).param("tradeStatus","ORDERED").param("auditStatus","APPROVED")
++                .param("productId",Long.toString(ordered)).param("keyword","  目标  "))
++            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
++            .andExpect(jsonPath("$.data.items[0].productId").value(ordered)).andExpect(jsonPath("$.data.items[0].currentOrderId").value(order))
++            .andExpect(jsonPath("$.data.items[0].currentOrderStatus").value("WAITING_HANDOVER"));
++        mvc.perform(get(API).session(session(ADMIN)).param("auditStatus","PENDING"))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].productId").value(pending));
++        mvc.perform(get(API).session(session(ADMIN)).param("productId",Long.toString(deleted))).andExpect(jsonPath("$.data.total").value(0));
++    }
++    @Test void keywordSearchTreatsSqlWildcardsAndInjectionTextAsLiteralInput() throws Exception {
++        long match=product("优惠50%_!教材");product("优惠50xx教材");
++        mvc.perform(get(API).session(session(ADMIN)).param("keyword","50%_!"))
++            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].productId").value(match));
++        mvc.perform(get(API).session(session(ADMIN)).param("keyword","' OR 1=1 --"))
++            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
++    }
++    @Test void twelveItemPaginationUsesIdForTiesAndPreservesEncodedFilters() throws Exception {
++        for(int i=0;i<13;i++) product("分页&教材 "+String.format("%02d",i));
++        jdbc.update("UPDATE products SET updated_at='2026-01-01 12:00:00' WHERE seller_id=?",SELLER.id());
++        mvc.perform(get(API).session(session(ADMIN)).param("keyword","分页&教材"))
++            .andExpect(jsonPath("$.data.total").value(13)).andExpect(jsonPath("$.data.items.length()").value(12))
++            .andExpect(jsonPath("$.data.items[0].title").value("分页&教材 12"));
++        mvc.perform(get(API).session(session(ADMIN)).param("keyword","分页&教材").param("page","2"))
++            .andExpect(jsonPath("$.data.items.length()").value(1)).andExpect(jsonPath("$.data.items[0].title").value("分页&教材 00"));
++        mvc.perform(get(PAGE).session(session(ADMIN)).param("keyword","分页&教材").param("tradeStatus","ON_SALE").param("auditStatus","APPROVED"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("page=2")))
++            .andExpect(content().string(containsString("tradeStatus=ON_SALE"))).andExpect(content().string(containsString("auditStatus=APPROVED")))
++            .andExpect(content().string(containsString("%26")));
++    }
++    @Test void listEscapesTitlesAndNicknamesAndNeverReturnsAccountsPasswordsOrContacts() throws Exception {
++        long product=product("<script>PRODUCT_XSS</script>");
++        jdbc.update("UPDATE users SET nickname='<b>SELLER_XSS</b>' WHERE id=?",SELLER.id());
++        mvc.perform(get(PAGE).session(session(ADMIN))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("&lt;script&gt;PRODUCT_XSS&lt;/script&gt;")))
++            .andExpect(content().string(containsString("&lt;b&gt;SELLER_XSS&lt;/b&gt;")))
++            .andExpect(content().string(not(containsString("<script>PRODUCT_XSS"))))
++            .andExpect(content().string(not(containsString("PRIVATE_"))));
++        mvc.perform(get(API).session(session(ADMIN)).param("productId",Long.toString(product)))
++            .andExpect(status().isOk()).andExpect(content().string(not(containsString("PRIVATE_"))))
++            .andExpect(jsonPath("$.data.items[0].sellerId").doesNotExist()).andExpect(jsonPath("$.data.items[0].contact").doesNotExist());
++    }
++    @Test void listRoutesRejectInvalidUnknownAndDuplicateParameters() throws Exception {
++        for(String path:List.of(PAGE,API)) {
++            for(String state:List.of("INVALID","all' OR 1=1","ordered"))
++                mvc.perform(get(path).session(session(ADMIN)).param("tradeStatus",state)).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("auditStatus","invalid")).andExpect(status().isBadRequest());
++            for(String id:List.of("0","-1","1.5","9223372036854775808"))
++                mvc.perform(get(path).session(session(ADMIN)).param("productId",id)).andExpect(status().isBadRequest());
++            for(String page:List.of("0","-1","2147483648","word"))
++                mvc.perform(get(path).session(session(ADMIN)).param("page",page)).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("page","1","2")).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("keyword","a","b")).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("sellerId","1")).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("keyword","x".repeat(101))).andExpect(status().isBadRequest());
++            mvc.perform(get(path).session(session(ADMIN)).param("keyword","\n教材")).andExpect(status().isBadRequest());
++        }
++    }
++    @Test void emptyAndOutOfRangePagesOfferAnExplicitResultAndFirstPageLink() throws Exception {
++        mvc.perform(get(PAGE).session(session(ADMIN)).param("productId","99999999"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("没有符合条件的商品")));
++        mvc.perform(get(PAGE).session(session(ADMIN)).param("page","2"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("返回第一页")));
++        mvc.perform(get(PAGE+"/99999999").session(session(ADMIN))).andExpect(status().isNotFound());
++    }
++    @Test void getRequestsOnlyReadAndLinkToTheExistingModerationPage() throws Exception {
++        long order=waiting(initial);var before=jdbc.queryForMap("SELECT audit_status,trade_status,current_order_id,updated_at FROM products WHERE id=?",initial);
++        long logCount=jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs",Long.class);
++        mvc.perform(get(PAGE).session(session(ADMIN))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("href=\""+route(initial)+"\"")));
++        mvc.perform(get(route(initial)).session(session(ADMIN))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("返回交易处置列表"))).andExpect(content().string(containsString("暂无管理处置记录")));
++        assertThat(jdbc.queryForMap("SELECT audit_status,trade_status,current_order_id,updated_at FROM products WHERE id=?",initial)).isEqualTo(before);
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs",Long.class)).isEqualTo(logCount);
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,order)).isEqualTo("WAITING_HANDOVER");
++    }
++    @Test void disabledSellerAndLockedOrderCanBeLocatedAndClosedThroughTheExistingForm() throws Exception {
++        long order=waiting(initial),change=states.requestCancellation(BUYER,order,"CANCELLATION","取消申请").requestId();
++        jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",SELLER.id());
++        mvc.perform(get(PAGE).session(session(ADMIN)).param("tradeStatus","ORDERED"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("账号已停用")))
++            .andExpect(content().string(containsString("待交接")));
++        mvc.perform(post(route(initial)+"/force-off-shelf").session(session(ADMIN)).contentType("application/x-www-form-urlencoded").param("reason","停用账户订单处置"))
++            .andExpect(status().isForbidden());
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,order)).isEqualTo("WAITING_HANDOVER");
++        mvc.perform(post(route(initial)+"/force-off-shelf").session(session(ADMIN)).with(csrf()).contentType("application/x-www-form-urlencoded").param("reason","停用账户订单处置"))
++            .andExpect(redirectedUrl(route(initial)));
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,order)).isEqualTo("ADMIN_CLOSED");
++        assertThat(jdbc.queryForObject("SELECT status FROM order_change_requests WHERE id=?",String.class,change)).isEqualTo("VOIDED");
++        assertThat(jdbc.queryForObject("SELECT current_order_id FROM products WHERE id=?",Long.class,initial)).isNull();
++        mvc.perform(get(API).session(session(ADMIN)).param("tradeStatus","OFF_SHELF").param("auditStatus","BLOCKED"))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].currentOrderId").isEmpty());
++        mvc.perform(get(route(initial)).session(session(ADMIN))).andExpect(content().string(containsString("停用账户订单处置")));
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=? AND action='FORCE_OFF_SHELF'",Long.class,initial)).isEqualTo(1);
++    }
++    @Test void moderatingASoldProductKeepsCompletedOrderAndSaleTimeAndIsIdempotent() throws Exception {
++        long order=waiting(initial);states.completeOrder(BUYER,order);
++        var soldAt=jdbc.queryForObject("SELECT sold_at FROM products WHERE id=?",java.sql.Timestamp.class,initial);
++        for(int attempt=0;attempt<2;attempt++) mvc.perform(post(route(initial)+"/force-off-shelf").session(session(ADMIN)).with(csrf())
++            .contentType("application/x-www-form-urlencoded").param("reason","成交后违规处置")).andExpect(redirectedUrl(route(initial)));
++        mvc.perform(get(API).session(session(ADMIN)).param("tradeStatus","SOLD").param("auditStatus","BLOCKED"))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].productId").value(initial));
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,order)).isEqualTo("COMPLETED");
++        assertThat(jdbc.queryForObject("SELECT sold_at FROM products WHERE id=?",java.sql.Timestamp.class,initial)).isEqualTo(soldAt);
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=? AND action='FORCE_OFF_SHELF'",Long.class,initial)).isEqualTo(1);
++    }
++    @Test void invalidReasonCannotChangeTheProductOrItsOrder() throws Exception {
++        long order=waiting(initial);
++        mvc.perform(post(route(initial)+"/force-off-shelf").session(session(ADMIN)).with(csrf()).contentType("application/x-www-form-urlencoded").param("reason"," "))
++            .andExpect(status().isBadRequest());
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,order)).isEqualTo("WAITING_HANDOVER");
++        assertThat(jdbc.queryForObject("SELECT audit_status FROM products WHERE id=?",String.class,initial)).isEqualTo("APPROVED");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs WHERE product_id=?",Long.class,initial)).isZero();
++    }
++}
+--- a/scripts/build-evidence.ps1
++++ b/scripts/build-evidence.ps1
+@@ -24,6 +24,12 @@
+         'com.campus.market.ProductGalleryMySqlIntegrationTest' = 'b2.mysql'
+         'com.campus.market.TradeAccountWaitMySqlIntegrationTest' = 'b2.review.mysql'
+         'com.campus.market.CIntegrationMySqlTest' = 'c.mysql'
++        'com.campus.market.OrderWorkflowMySqlIntegrationTest' = 'b3.mysql'
++        'com.campus.market.TradeCompletionFeaturesMySqlIntegrationTest' = 'b456.mysql'
++        'com.campus.market.AppointmentBuildingMigrationMySqlTest' = 'b456.mysql'
++        'com.campus.market.ProductBuildingMySqlIntegrationTest' = 'building.mysql'
++        'com.campus.market.ReviewEntryMySqlIntegrationTest' = 'review.entries.mysql'
++        'com.campus.market.TradeModerationEntryMySqlIntegrationTest' = 'trade.moderation.entries.mysql'
+     }
+     foreach ($report in $reports) {
+         [xml]$xml = Get-Content -LiteralPath $report.FullName -Raw -Encoding UTF8
+--- a/scripts/test-build-evidence.ps1
++++ b/scripts/test-build-evidence.ps1
+@@ -0,0 +1,106 @@
++param()
++$ErrorActionPreference = 'Stop'
++. (Join-Path $PSScriptRoot 'build-evidence.ps1')
++$temporary = Join-Path ([IO.Path]::GetTempPath()) ('campus-build-guard-' + [guid]::NewGuid().ToString('N'))
++$script:checks = 0
++
++# Synthetic reports exercise the guard only. A real verify/package run is required separately.
++function New-Fixture([string]$Name = 'com.campus.market.ReviewEntryMySqlIntegrationTest', [string]$Property = 'review.entries.mysql') {
++    $root = Join-Path $temporary ([guid]::NewGuid().ToString('N'))
++    foreach ($relative in @('src/main', 'src/test/java', 'target/surefire-reports')) {
++        New-Item -ItemType Directory -Path (Join-Path $root $relative) -Force | Out-Null
++    }
++    [IO.File]::WriteAllText((Join-Path $root 'pom.xml'), '<project/>')
++    [IO.File]::WriteAllText((Join-Path $root 'src/main/fixture.txt'), 'synthetic production input')
++    [IO.File]::WriteAllText((Join-Path $root 'src/test/java/PassedTest.java'), 'class PassedTest {}')
++    $simple = $Name.Split('.')[-1]
++    [IO.File]::WriteAllText((Join-Path $root ('src/test/java/' + $simple + '.java')), ('class ' + $simple + ' {}'))
++    $passed = '<testsuite name="com.campus.market.PassedTest" tests="1" failures="0" errors="0" skipped="0"><testcase name="passed"/></testsuite>'
++    [IO.File]::WriteAllText((Join-Path $root 'target/surefire-reports/TEST-passed.xml'), $passed)
++    $reason = "System property [$Property] does not exist"
++    $optional = '<testsuite name="' + $Name + '" tests="2" failures="0" errors="0" skipped="2"><testcase name="one"><skipped message="' + $reason + '"/></testcase><testcase name="two"><skipped message="' + $reason + '"/></testcase></testsuite>'
++    [IO.File]::WriteAllText((Join-Path $root 'target/surefire-reports/TEST-optional.xml'), $optional)
++    [IO.File]::WriteAllText((Join-Path $root 'target/campus-market-0.1.0-SNAPSHOT.jar'), 'synthetic JAR placeholder, not an application')
++    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File) {
++        $old = if ($file.FullName -match '[\\/]target[\\/]') { -1 } else { -5 }
++        [IO.File]::SetLastWriteTimeUtc($file.FullName, [datetime]::UtcNow.AddMinutes($old))
++    }
++    return $root
++}
++function Expect-Rejected([string]$Root, [string]$Label) {
++    $rejected = $false
++    try { Get-VerifiedBuild $Root | Out-Null } catch { $rejected = $true }
++    if (-not $rejected) { throw "Guard accepted invalid build: $Label" }
++    $script:checks++
++    Write-Host "PASS: $Label"
++}
++function Change-Report([string]$Root, [string]$File, [string]$Before, [string]$After) {
++    $path = Join-Path $Root ('target/surefire-reports/' + $File)
++    $text = [IO.File]::ReadAllText($path)
++    if (-not $text.Contains($Before)) { throw 'Invalid test fixture replacement.' }
++    [IO.File]::WriteAllText($path, $text.Replace($Before, $After))
++}
++
++try {
++    # Fail this check whenever a future conditional MySQL class is added without registration.
++    $sourceTests = Join-Path (Split-Path -Parent $PSScriptRoot) 'src/test/java'
++    $registered = 0
++    foreach ($file in Get-ChildItem -LiteralPath $sourceTests -Recurse -Filter '*Test.java' -File) {
++        $text = [IO.File]::ReadAllText($file.FullName)
++        $annotation = [regex]::Match($text, '@EnabledIfSystemProperty\(\s*named\s*=\s*"([^"]+)"')
++        if (-not $annotation.Success) { continue }
++        $package = [regex]::Match($text, 'package\s+([A-Za-z0-9_.]+)\s*;').Groups[1].Value
++        $name = $package + '.' + $file.BaseName
++        $property = $annotation.Groups[1].Value
++        $fixture = New-Fixture $name $property
++        $result = Get-VerifiedBuild $fixture
++        if ($result.tests -ne 1 -or $result.skipped -ne 2 -or $result.totalTests -ne 3 -or
++            $result.skippedSuites[0].property -cne $property) { throw 'Skipped tests must remain reported as skipped.' }
++        $registered++; $script:checks++
++        Write-Host "PASS: exact optional class/property registration: $name"
++    }
++    if ($registered -lt 1) { throw 'No conditional MySQL source suites were checked.' }
++
++    $fixture = New-Fixture 'com.campus.market.UnknownMySqlTest' 'unknown.mysql'
++    Expect-Rejected $fixture 'unregistered optional suite'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'System property [review.entries.mysql] does not exist' 'Disabled by developer'
++    Expect-Rejected $fixture 'manual Disabled skip'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'skipped="2"' 'skipped="1"'
++    Expect-Rejected $fixture 'partial optional suite skip'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'failures="0"' 'failures="1"'
++    Expect-Rejected $fixture 'failed test report'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'errors="0"' 'errors="1"'
++    Expect-Rejected $fixture 'test execution error'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'tests="1"' 'tests="0"'
++    Expect-Rejected $fixture 'empty test suite'
++
++    $fixture = New-Fixture
++    Remove-Item -LiteralPath (Join-Path $fixture 'target/surefire-reports/TEST-optional.xml')
++    Expect-Rejected $fixture 'missing source suite report'
++
++    $fixture = New-Fixture
++    [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture 'target/surefire-reports/TEST-passed.xml'), [datetime]::UtcNow.AddMinutes(-10))
++    Expect-Rejected $fixture 'stale test report'
++
++    $fixture = New-Fixture
++    [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture 'target/campus-market-0.1.0-SNAPSHOT.jar'), [datetime]::UtcNow.AddMinutes(-10))
++    Expect-Rejected $fixture 'stale production JAR'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'System property [review.entries.mysql] does not exist' 'System property [b3.mysql] does not exist'
++    Expect-Rejected $fixture 'wrong optional property reason'
++
++    Write-Host "BUILD GUARD: $script:checks checks passed ($registered registered source suites)."
++} finally {
++    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }
++}
+--- a/docs/UPDATE_20261029.md
++++ b/docs/UPDATE_20261029.md
+@@ -0,0 +1,19 @@
++# 2026年10月29日安装修正版与成果整合
++
++本版本将2026-10-28交易处置入口和组长审核问题修复合并：保留公开交易评价（卖家逻辑删除已售商品不消除评价或改变均分）、补齐MySQL测试登记，以及管理员个人中心交易处置列表/筛选/占用订单/处置详情入口。未新增数据库迁移，仍15条、最高V013。
++
++## 本机安装问题与修正
++
++用户截图显示旧安装器在README.md的基线哈希检查处停止。该预检发生在写入前，旧包未执行本次更新。README是说明文档，不应阻止业务代码升级。
++
++新安装器不覆盖或核对本机README.md和既有共享说明文件；仅对业务源码、测试及构建脚本核对已知版本，并验证运行基线和迁移。新日期说明文件不存在时添加；若已存在且内容不同，保留用户文档，压缩包中仍附本版说明。业务源码未知修改仍会阻止安装，不使用忽略错误或强制覆盖。
++
++已有2026-10-27评价入口版、2026-10-28交易处置版、组长审核修正版可在符合源文件校验后升级。目标默认D:\javaweb大作业\campus-market，安装前先Ctrl+C停止服务；完整解压本ZIP到新文件夹，双击外层install.cmd。成功后仍从原D盘工程启动mysql配置和8081端口。
++
++安装器备份实际改动文件，失败时回滚；安装完成或重复安装会清理target/classes、target/test-classes、target/maven-status。数据库、.env.local、uploads、已有README及其他资料保留。包含完整campus-market源码，组长可以独立打开pom.xml。
++
++## 验证与协作
++
++自动验证结果和证据见VERIFICATION_20261029.md及test-evidence/install-fix-20261029。未操作用户Windows数据库、未更新组长主工程或共享测试站；本机安装与页面验收仍需用户实际确认。原2026-10-27交接包和汇报文字保留原样；两份2026-10-28历史ZIP也保留。本版是它们之后的整合修正版。
++
++构建修正：本轮另纠正一条旧统计测试的时间依赖，仅修改测试数据并增加清零前数据检查，不改统计业务实现。详见本轮验证记录。
+--- a/docs/VERIFICATION_20261029.md
++++ b/docs/VERIFICATION_20261029.md
+@@ -0,0 +1,33 @@
++# 2026年10月29日整合安装验证
++
++对象：交易处置入口、删除商品不消除评价、MySQL测试登记修复及README保留型安装器。JDK25.0.2、Maven3.9.11、MySQL8.0.46、Asia/Shanghai；PowerShell脚本在执行环境PowerShell7验证，未代替用户Windows实测。
++
++| 检查 | 结果 |
++| --- | --- |
++| clean verify | 441项，322通过、119条件跳过，0失败/错误 |
++| 全部原生MySQL专项 | 143通过、0跳过、0失败/错误 |
++| 构建守卫 | 20项通过，含10类源码条件测试登记和10项拒绝检查 |
++| 安装器 | 14项通过 |
++| 实际发布包 | 生成、解压、清单和嵌套源码校验、随包启动脚本启动成功；首页/登录页/商品列表HTTP200 |
++
++条件跳过没有当成通过；MySQL包含重复回归，不与322相加作为独立测试总数。默认MySQL条件跳过再次运行只用于还原实际打包条件，不额外计数。原生MySQL运行使用隔离测试库，结束停止自建实例，未连接用户Windows开发库或共享站。
++
++## 安装检查覆盖
++
++复现原安装器因任意修改的README而停止且没有写入；新安装器在同一状态下成功并保留README、已有说明、新日期下用户自改的同名说明、.env.local、上传资料及其他文件。备份实际改动；重复安装不重复备份且清理旧类。分别从评价入口版、交易处置版和独立审核修正版升级，确认差评修复与10类MySQL登记都保留。
++
++源码未知修改、共享事务实现变化、损坏内容、同号迁移冲突仍在写入前停止。外层路径识别嵌套campus-market，已知CRLF源文件可升级，新日期说明不存在时补充。
++
++## 构建期间发现的原测试时间依赖
++
++首次上午9:48运行出现一条失败：StatisticsChartIntegrationTest.resetHidesOlderDataButKeepsNewerOne将当日10:00数据称作“清零前数据”，此时它仍在未来，清零后计数为1而非0。前轮已有同类时间限制记录。
++
++本轮仅在这一个测试用例开始时把四条既有测试商品created_at设为当前时间前一天，并增加清零前确有4条数据的检查；随后保留原清零后0条、新数据1条等断言。统计业务实现和查询口径未改。最终完整回归在上午10点前已通过；首次失败日志也保留在证据中，未通过等待时间或跳过该测试来掩盖。
++
++## 实际打包和边界
++
++在默认构建报告的条件跳过状态下复现旧守卫拦截，修正后的守卫已登记交易处置MySQL类。运行package-release.ps1 -UseVerifiedBuild实际生成发布ZIP，逐项校验包内清单及源码哈希，解压后经随包start-release.ps1预览启动，三个页面HTTP200。
++
++本次整理只更新说明与证据，交付全部src与上述最终测试对象逐字节一致，15条迁移保持原样。没有更新组长主工程或测试站，没有代签三机、Windows安装和课程最终验收。用户当前截图只证明旧版预检停止；新版本机结果仍待用户操作确认。
++
++证据位于test-evidence/install-fix-20261029。历史验证说明反映当时版本状态，当前整合范围见UPDATE_20261029.md。

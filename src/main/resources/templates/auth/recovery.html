@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="auth-page"><div class="auth-card register-card"><div class="auth-form-panel">
+  <p class="eyebrow">找回校园账号</p><h1>忘记密码</h1><p class="intro">输入账号和已保存的恢复码，设置新密码。</p>
+  <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+  <form th:action="@{/auth/reset-password}" method="post" class="account-form">
+    <div class="form-field"><label for="recovery-account">账号</label><input id="recovery-account" name="account" required maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" th:value="${recoveryForm.account}"><p th:replace="~{fragments/forms :: fieldError('account')}"></p></div>
+    <div class="form-field"><label for="recovery-code">恢复码</label><input id="recovery-code" name="recoveryCode" type="password" required minlength="43" maxlength="43" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="注册或账号安全页面领取的 43 位恢复码"><p th:replace="~{fragments/forms :: fieldError('recoveryCode')}"></p></div>
+    <div class="form-field"><label for="recovery-password">新密码</label><input id="recovery-password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"><p class="field-help">至少 8 个字符，最长 72 个 UTF-8 字节。</p><p th:replace="~{fragments/forms :: fieldError('password')}"></p></div>
+    <div class="form-field"><label for="recovery-confirm">确认新密码</label><input id="recovery-confirm" name="confirmPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password"><p th:replace="~{fragments/forms :: fieldError('confirmPassword')}"></p></div>
+    <button class="button form-submit" type="submit">重置密码</button>
+  </form>
+  <p class="field-help">连续 5 次校验失败会暂停该账号的找回与恢复码生成 15 分钟。未领取、已过期或遗失恢复码时，请先用原密码登录，再到账号安全重新生成。</p>
+  <p class="field-help">若密码和恢复码均遗失，当前无法自助找回；请联系项目管理员按线下流程核验身份。</p>
+  <a class="auth-back" th:href="@{/login}">← 返回登录</a>
+</div><div class="auth-visual"><div class="auth-visual-copy"><span class="auth-visual-kicker">保护你的校园生活</span><h2>保存恢复码，<br>安心找回账号。</h2><p>重置后所有旧登录会话失效，<br>请使用新密码重新登录。</p></div></div></div></section></body></html>

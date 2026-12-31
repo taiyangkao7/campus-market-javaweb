@@ -1,0 +1,15 @@
+/target/
+/.tools/
+/.run/
+/.maven-cache/
+/.idea/
+/.vscode/
+*.iml
+.env
+.env.local
+/config/application-local.yml
+/uploads/
+/output/
+/TEAM_BASELINE.json
+*.log
+.DS_Store

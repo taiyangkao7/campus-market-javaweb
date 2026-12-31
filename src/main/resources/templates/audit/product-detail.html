@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="container detail-page">
+  <a class="breadcrumb-link" th:href="@{/audit/list}">← 返回审核列表</a>
+  <article class="product-detail">
+    <div>
+      <div class="detail-image"><img th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="640" height="480" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"></div>
+      <div class="audit-gallery" th:if="${gallery.size() > 1}">
+        <img th:each="path, item : ${gallery}" th:if="${item.index > 0}" th:src="@{${path}}" th:alt="${product.title}" width="160" height="120" loading="lazy">
+      </div>
+    </div>
+    <div class="detail-copy">
+      <p class="eyebrow" th:text="${product.categoryName}">校园好物</p>
+      <h1 th:text="${product.title}"></h1>
+      <div class="product-price"><small>¥</small><span th:text="${product.price}"></span></div>
+      <dl class="product-facts">
+        <div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div>
+        <div><dt>校园区域</dt><dd th:text="${product.areaName}"></dd></div>
+        <div><dt>卖家</dt><dd th:text="${product.sellerNickname}"></dd></div>
+        <div><dt>提交时间</dt><dd th:text="${product.submittedDate}"></dd></div>
+      </dl>
+      <p class="detail-status" th:text="'审核状态：' + ${product.auditStatus().label()}">审核状态：待审核</p>
+      <div class="detail-actions" th:if="${product.auditStatus().name() == 'PENDING'}">
+        <form th:action="@{/audit/{id}/approve(id=${product.id})}" method="post" class="inline-form">
+          <button type="submit" class="button">通过审核</button>
+        </form>
+        <form th:action="@{/audit/{id}/reject(id=${product.id})}" method="post" class="inline-form"
+              th:onsubmit="return confirm('驳回后访客将看不到该商品，确认驳回吗？');">
+          <label class="sr-only" for="audit-note">驳回原因</label>
+          <input id="audit-note" class="audit-note-input" type="text" name="note" maxlength="300" required
+                 placeholder="驳回原因（卖家可见）">
+          <button type="submit" class="button button-outline">驳回</button>
+        </form>
+      </div>
+      <div class="detail-actions force-off-actions" th:if="${product.auditStatus().name() != 'BLOCKED'}">
+        <form th:action="@{/audit/{id}/block(id=${product.id})}" method="post" class="inline-form"
+              th:onsubmit="return confirm('强制下架会关闭未完成订单并屏蔽商品，确认继续吗？');">
+          <label class="sr-only" for="block-reason">强制下架原因</label>
+          <input id="block-reason" class="audit-note-input" type="text" name="reason" maxlength="300" required
+                 placeholder="强制下架原因（记入商品与订单日志）">
+          <button type="submit" class="button button-danger">强制下架</button>
+        </form>
+      </div>
+      <p class="detail-hint" th:if="${product.auditStatus().name() != 'PENDING'}"
+         th:text="${product.auditNote() != null ? '审核结论：' + product.auditNote() : '审核结论：未填写原因'}">审核结论</p>
+    </div>
+    <div class="detail-description">
+      <h2>物品描述</h2>
+      <p class="plain-content" th:text="${product.description}"></p>
+      <section class="textbook-details" th:if="${product.courseName != null or product.major != null or product.edition != null or product.isbn != null}">
+        <h2>教材信息</h2>
+        <dl class="product-facts">
+          <div th:if="${product.courseName != null}"><dt>课程</dt><dd th:text="${product.courseName}"></dd></div>
+          <div th:if="${product.major != null}"><dt>适用专业</dt><dd th:text="${product.major}"></dd></div>
+          <div th:if="${product.edition != null}"><dt>版本</dt><dd th:text="${product.edition}"></dd></div>
+          <div th:if="${product.isbn != null}"><dt>ISBN</dt><dd th:text="${product.isbn}"></dd></div>
+        </dl>
+        <p class="detail-hint">教材信息由发布者填写，审核时请核对与实物是否一致。</p>
+      </section>
+    </div>
+  </article>
+</section>
+</body>
+</html>

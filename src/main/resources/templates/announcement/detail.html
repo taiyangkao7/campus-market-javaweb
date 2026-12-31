@@ -1,0 +1,4 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container announcement-page"><a class="breadcrumb-link" th:href="@{/announcement/list}">← 返回校园公告</a><article class="announcement-article"><p class="eyebrow">校园公告</p><h1 th:text="${announcement.title}"></h1><time th:datetime="${announcement.publishedAt}" th:text="${#temporals.format(announcement.publishedAt, 'yyyy-MM-dd HH:mm')}"></time><div class="plain-content" th:text="${announcement.content}"></div></article></section>
+</body></html>

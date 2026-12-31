@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="market-home">
+  <div class="campus-hero" th:if="${homePage}">
+    <div class="container hero-inner"><div class="hero-copy">
+      <p class="hero-eyebrow">CAMPUS MARKET · 校园里的好物循环</p>
+      <h1>让闲置好物，<br class="mobile-break">在校园继续发光</h1>
+      <p>淘到心仪好物，让每一份闲置都有新的故事。</p>
+      <span class="hero-note"><svg class="icon" aria-hidden="true"><use href="#icon-leaf"/></svg>低碳生活，从身边的小事开始</span>
+    </div></div>
+  </div>
+  <div class="container marketplace" id="market">
+    <div class="catalog-heading" th:unless="${homePage}"><div><p class="eyebrow">CAMPUS FINDS</p><h1 th:text="${pageTitle}">逛商品</h1></div><p>在校园里，发现刚好需要的好物。</p></div>
+    <form method="get" th:action="${listPath}" class="catalog-form" role="search">
+      <div class="browse-toolbar">
+        <div class="market-search"><label class="sr-only" for="market-query">搜索商品</label><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+          <input id="market-query" name="keyword" type="search" maxlength="80" placeholder="搜索你想要的校园好物…" th:value="${search.keyword}">
+          <button type="submit" class="button">搜索</button>
+        </div>
+        <div class="category-tabs" aria-label="商品分类">
+          <a class="category-tab" th:href="${search.categoryUrl(listPath, null)}" th:attr="aria-current=${search.categoryId == null ? 'page' : null}">全部</a>
+          <a class="category-tab" th:each="category : ${dictionaries.categories}" th:href="${search.categoryUrl(listPath, category.id)}" th:attr="aria-current=${search.categoryId == category.id ? 'page' : null}" th:text="${category.name}">教材书籍</a>
+        </div>
+      </div>
+      <input type="hidden" name="categoryId" th:if="${search.categoryId != null}" th:value="${search.categoryId}">
+      <div class="filter-toolbar catalog-filters">
+        <div class="filter-fields">
+          <label class="filter-field" for="market-area">校园区域<select id="market-area" name="areaId"><option value="">全部区域</option><option th:each="area : ${dictionaries.areas}" th:value="${area.id}" th:selected="${search.areaId == area.id}" th:text="${area.name}"></option></select></label>
+          <div class="price-range"><label for="min-price">价格</label><input id="min-price" name="minPrice" type="number" min="0" max="99999999.99" step="0.01" placeholder="最低价" aria-label="最低价格" th:value="${search.minPrice}"><span aria-hidden="true">—</span><input id="max-price" name="maxPrice" type="number" min="0" max="99999999.99" step="0.01" placeholder="最高价" aria-label="最高价格" th:value="${search.maxPrice}"></div>
+          <label class="filter-field" for="market-sort">排序<select id="market-sort" name="sort"><option value="latest" th:selected="${search.sort == 'latest'}">最新发布</option><option value="popular" th:selected="${search.sort == 'popular'}">收藏人数最多</option></select></label>
+        </div>
+        <div class="filter-actions"><button type="submit" class="button button-small">应用筛选</button><a class="text-link" th:href="${listPath}">清除筛选</a></div>
+      </div>
+      <details class="textbook-filters" th:open="${search.courseName != null or search.major != null or search.edition != null}">
+        <summary>按教材课程、专业和版本查找</summary>
+        <div class="textbook-inputs"><label for="course-name">课程<input id="course-name" name="courseName" maxlength="80" placeholder="如：高等数学" th:value="${search.courseName}"></label><label for="major">专业<input id="major" name="major" maxlength="80" placeholder="如：计算机" th:value="${search.major}"></label><label for="edition">版本<input id="edition" name="edition" maxlength="40" placeholder="如：第八版" th:value="${search.edition}"></label></div>
+      </details>
+    </form>
+    <div class="market-columns">
+      <div class="product-section">
+        <div class="product-section-heading"><h2 th:text="${search.sort == 'popular' ? '大家收藏的好物' : '发现校园好物'}">发现校园好物</h2><span class="result-count">共 <strong th:text="${result.total}">0</strong> 件</span></div>
+        <div class="catalog-sort-links"><a th:href="${search.sortUrl(listPath, 'latest')}" th:attr="aria-current=${search.sort == 'latest' ? 'page' : null}">最新发布</a><a th:href="${search.sortUrl(listPath, 'popular')}" th:attr="aria-current=${search.sort == 'popular' ? 'page' : null}">热门商品</a><span th:if="${search.sort == 'popular'}">按收藏人数排序</span></div>
+        <div class="product-grid">
+          <article class="product-card" th:each="product : ${result.items}">
+            <span class="card-report-tag" th:if="${reportTags != null and reportTags[product.id] != null}"
+                  th:classappend="${reportTags[product.id] == '淫秽'} ? ' tag-obscene' : (${reportTags[product.id] == '伪劣'} ? ' tag-quality' : ' tag-danger')"
+                  th:text="${reportTags[product.id]}">危险</span>
+            <a class="product-open" th:href="@{/product/detail/{id}(id=${product.id})}">
+              <div class="product-image"><img th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="480" height="360" loading="lazy" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"><span class="condition-tag" th:text="${product.conditionText}">成色见描述</span></div>
+              <span class="product-title" th:text="${product.title}">校园好物</span>
+            </a>
+            <div class="product-meta"><span class="product-price"><small>¥</small><span th:text="${product.price}">18.00</span></span><span class="product-location"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg><span th:text="${product.areaName}">校园区域</span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></span></div>
+            <div class="card-caption"><span th:text="${product.categoryName}">分类</span><span th:text="${product.favoriteCount} + ' 人收藏'">0 人收藏</span></div>
+          </article>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(result.items)}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+          <h3 th:text="${result.total > 0 ? '这一页没有商品' : (search.filtered() ? '暂无符合条件的商品' : '暂时没有在售商品')}">暂无符合条件的商品</h3>
+          <p>试试其他关键词，或放宽筛选条件。</p>
+          <a class="button button-outline" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
+          <a class="button button-outline" th:href="${listPath}">清除筛选</a>
+        </div>
+        <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+        <p class="preview-footnote" th:if="${previewMode}">当前为预览示例数据，搜索、详情与分页均从本次运行的数据库读取。</p>
+      </div>
+      <aside class="market-sidebar" aria-label="校园公告与交易提示">
+        <section class="wanted-panel"><div class="panel-heading"><h2><svg class="icon" aria-hidden="true"><use href="#icon-megaphone"/></svg>校园公告</h2><a class="text-link" th:href="@{/announcement/list}">全部</a></div>
+          <a class="announcement-teaser" th:each="announcement : ${recentAnnouncements}" th:href="@{/announcement/detail/{id}(id=${announcement.id})}"><strong th:text="${announcement.title}"></strong><time th:datetime="${announcement.publishedAt}" th:text="${#temporals.format(announcement.publishedAt, 'yyyy-MM-dd')}"></time></a>
+          <p class="sidebar-empty" th:if="${#lists.isEmpty(recentAnnouncements)}">暂无已发布公告。</p>
+        </section>
+        <section class="tips-panel" id="campus-tips"><div class="panel-heading"><h2><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>校园提示</h2><span class="muted">安心交易</span></div>
+          <div class="tip-item"><span class="tip-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg></span><div><h3>约在校园公共区域</h3><p>见面确认物品状况，交接更安心。</p></div></div>
+          <div class="tip-item"><span class="tip-icon"><svg class="icon" aria-hidden="true"><use href="#icon-leaf"/></svg></span><div><h3>让好物继续被喜欢</h3><p>闲置流转，也是绿色生活的一部分。</p></div></div>
+        </section>
+        <section class="wanted-panel" id="wanted"><div class="panel-heading"><h2>有想找的好物？</h2></div><p class="sidebar-empty">到求购广场写下需求，让闲置与需要在校园相遇。</p><a class="wanted-link" th:href="@{/wanted/list}">去求购广场 <span aria-hidden="true">→</span></a><a class="text-link" th:href="@{/wanted/new}">发布我的求购</a></section>
+      </aside>
+    </div>
+  </div>
+  <div th:replace="~{fragments/announcement-modal :: announcementModal}"></div>
+</section>
+</body>
+</html>

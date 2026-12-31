@@ -1,0 +1,470 @@
+--- a/src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java
++++ b/src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java
+@@ -13,6 +13,8 @@
+ import jakarta.servlet.http.HttpServletRequest;
+ import com.campus.market.module.trade.service.PurchaseEntryService;
+ import com.campus.market.module.product.image.ProductImageService;
++import com.campus.market.module.trade.service.ReviewService;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ @Controller
+ @PublicEndpoint
+@@ -23,13 +25,14 @@
+     private final SessionManager sessions;
+     private final PurchaseEntryService purchases;
+     private final ProductImageService images;
+-    public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images) {
+-        this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;
++    private final ReviewService reviews;
++    public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images,ReviewService reviews) {
++        this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;this.reviews=reviews;
+     }
+     @GetMapping("/product/list")
+     public String list(@Valid @ModelAttribute("search") ProductSearch search, Model model) { return pages.render(search, model, false); }
+     @GetMapping("/product/detail/{id}")
+-    public String detail(@PathVariable long id, Model model,HttpServletRequest request) {
++    public String detail(@PathVariable long id, Model model,HttpServletRequest request,HttpServletResponse response) {
+         var product = products.detail(id);
+         model.addAttribute("pageTitle", product.title()); model.addAttribute("activeNav", "products");
+         model.addAttribute("product", product);
+@@ -37,6 +40,8 @@
+         model.addAttribute("gallery",gallery.isEmpty()?java.util.List.of(product.imageUrl()):gallery);
+         model.addAttribute("favorited",favorites.contains(sessions.current(request),id));
+         model.addAttribute("purchase",purchases.state(sessions.current(request),id));
++        model.addAttribute("sellerReview",reviews.publicOverview(products.visibleSellerId(id)).orElse(null));
++        response.setHeader("Cache-Control","no-store");
+         return "product/detail";
+     }
+     @ResponseBody @GetMapping("/api/public/products/{id}/images")
+--- a/src/main/java/com/campus/market/module/catalog/service/PublicProductService.java
++++ b/src/main/java/com/campus/market/module/catalog/service/PublicProductService.java
+@@ -17,4 +17,8 @@
+         if (id < 1) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
+         return products.findVisible(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+     }
++    public long visibleSellerId(long id) {
++        if(id<1) throw new BusinessException(ErrorCode.INVALID_ARGUMENT);
++        return products.visibleSellerId(id).orElseThrow(()->new BusinessException(ErrorCode.NOT_FOUND));
++    }
+ }
+--- a/src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java
+@@ -10,6 +10,7 @@
+ public class PublicReviewController {
+     private final ReviewService reviews;
+     public PublicReviewController(ReviewService reviews) {this.reviews=reviews;}
++    @ModelAttribute void noStore(jakarta.servlet.http.HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
+     @PublicEndpoint @GetMapping("/api/public/sellers/{id}/reviews")
+     public ApiResponse<?> list(@PathVariable long id,@RequestParam(required=false) Integer page,HttpServletRequest request) {
+         OrderApiController.fields(request,"page");return ApiResponse.success(reviews.publicForSeller(id,page));
+--- a/src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java
+@@ -0,0 +1,24 @@
++package com.campus.market.module.trade.controller;
++
++import jakarta.servlet.http.*;
++import org.springframework.stereotype.Controller;
++import org.springframework.ui.Model;
++import org.springframework.web.bind.annotation.*;
++import com.campus.market.common.auth.PublicEndpoint;
++import com.campus.market.module.catalog.dto.PageNavigation;
++import com.campus.market.module.trade.service.ReviewService;
++
++@Controller
++public class SellerReviewPageController {
++    private final ReviewService reviews;
++    public SellerReviewPageController(ReviewService reviews) {this.reviews=reviews;}
++    @PublicEndpoint @GetMapping("/seller/{id}/reviews")
++    public String list(@PathVariable long id,@RequestParam(required=false) Integer page,
++            HttpServletRequest request,HttpServletResponse response,Model model) {
++        response.setHeader("Cache-Control","no-store");OrderApiController.fields(request,"page");
++        var result=reviews.sellerPage(id,page);
++        model.addAttribute("seller",result.seller());model.addAttribute("result",result.reviews());
++        model.addAttribute("navigation",PageNavigation.of(result.reviews(),n->"/seller/"+id+"/reviews?page="+n));
++        model.addAttribute("pageTitle","卖家评价");model.addAttribute("activeNav","products");return "review/seller";
++    }
++}
+--- a/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
++++ b/src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java
+@@ -12,6 +12,8 @@
+ import com.campus.market.module.trade.dto.OrderForms;
+ import com.campus.market.module.trade.repository.TradeModerationRepository;
+ import com.campus.market.module.trade.service.*;
++import com.campus.market.module.catalog.dto.PageNavigation;
++import org.springframework.web.util.UriComponentsBuilder;
+ 
+ /** B事务的可运行管理入口；C可复用API或直接调用服务。 */
+ @Controller
+@@ -22,6 +24,24 @@
+         this.sessions=sessions;this.access=access;this.states=states;this.rows=rows;this.reviews=reviews;
+     }
+     @ModelAttribute void noStore(HttpServletResponse response) {response.setHeader("Cache-Control","no-store");}
++    @GetMapping("/admin/trade/reviews")
++    public String reviews(@RequestParam(defaultValue="all") String visibility,@RequestParam(required=false) Long orderId,
++            @RequestParam(required=false) Integer page,HttpServletRequest request,Model model) {
++        OrderApiController.fields(request,"page","visibility","orderId");
++        var result=reviews.administration(sessions.require(request),visibility,orderId,page);
++        model.addAttribute("result",result);model.addAttribute("visibility",visibility);model.addAttribute("orderId",orderId);
++        model.addAttribute("navigation",PageNavigation.of(result,n->{
++            var url=UriComponentsBuilder.fromPath("/admin/trade/reviews").queryParam("visibility",visibility).queryParam("page",n);
++            if(orderId!=null) url.queryParam("orderId",orderId);return url.build().toUriString();
++        }));
++        model.addAttribute("pageTitle","评价管理");model.addAttribute("activeNav","admin-reviews");return "trade-admin/reviews";
++    }
++    @GetMapping("/api/admin/trade/reviews") @ResponseBody
++    public ApiResponse<?> reviewsApi(@RequestParam(defaultValue="all") String visibility,@RequestParam(required=false) Long orderId,
++            @RequestParam(required=false) Integer page,HttpServletRequest request) {
++        OrderApiController.fields(request,"page","visibility","orderId");
++        return ApiResponse.success(reviews.administration(sessions.require(request),visibility,orderId,page));
++    }
+     @PostMapping(value="/api/admin/products/{id}/force-off-shelf",consumes="application/json") @ResponseBody
+     public ApiResponse<?> block(@PathVariable long id,@Valid @RequestBody OrderForms.Reason form,HttpServletRequest request) {
+         OrderApiController.fields(request,"_csrf");
+@@ -54,7 +74,7 @@
+     public String review(@PathVariable long id,HttpServletRequest request,Model model) {
+         OrderApiController.fields(request);
+         model.addAttribute("review",reviews.evidence(sessions.require(request),id));
+-        model.addAttribute("pageTitle","评价管理处置");return "trade-admin/review";
++        model.addAttribute("pageTitle","评价管理处置");model.addAttribute("activeNav","admin-reviews");return "trade-admin/review";
+     }
+     @PostMapping(value="/admin/trade/reviews/{id}/hide",consumes="application/x-www-form-urlencoded")
+     public String hidePost(@PathVariable long id,HttpServletRequest request,RedirectAttributes redirect) {
+--- a/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
+@@ -16,6 +16,9 @@
+     public record OwnReview(long reviewId,long orderId,String titleSnapshot,int score,String content,boolean hidden,OffsetDateTime createdAt) {}
+     public record PublicReview(int score,String content,String authorNickname,OffsetDateTime createdAt) {}
+     public record Evidence(long reviewId,long orderId,long productId,int score,String content,boolean hidden,Long hiddenBy,String hiddenReason) {}
++    public record Summary(long count,java.math.BigDecimal averageScore) {}
++    public record AdminReview(long reviewId,long orderId,String titleSnapshot,String sellerNickname,
++            String authorNickname,int score,boolean hidden,OffsetDateTime createdAt) {}
+     private static final RowMapper<Evidence> EVIDENCE=(rs,n)->new Evidence(rs.getLong("id"),rs.getLong("order_id"),rs.getLong("product_id"),
+         rs.getInt("score"),rs.getString("content"),rs.getBoolean("hidden"),rs.getObject("hidden_by",Long.class),rs.getString("hidden_reason"));
+     public Optional<Evidence> evidence(long id,boolean lock) {
+@@ -52,6 +55,27 @@
+     public boolean sellerExists(long id) {
+         return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getLong(1),id).isEmpty();
+     }
++    public Optional<String> sellerNickname(long id) {
++        return jdbc.query("SELECT nickname FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getString(1),id).stream().findFirst();
++    }
++    public Summary publicSummary(long seller) {
++        return jdbc.queryForObject("SELECT COUNT(*) AS total,AVG(r.score) AS average_score "+PUBLIC_FROM,(rs,n)->{
++            var average=rs.getBigDecimal("average_score");
++            return new Summary(rs.getLong("total"),average==null?null:average.setScale(1,java.math.RoundingMode.HALF_UP));
++        },seller);
++    }
++    public PageResult<AdminReview> administration(String visibility,Long orderId,PageRequest page) {
++        String from=" FROM reviews r JOIN orders o ON o.id=r.order_id JOIN users s ON s.id=o.seller_id JOIN users b ON b.id=r.author_id WHERE 1=1";
++        var args=new ArrayList<Object>();
++        if(!"all".equals(visibility)) {from+=" AND r.hidden=?";args.add("hidden".equals(visibility));}
++        if(orderId!=null) {from+=" AND r.order_id=?";args.add(orderId);}
++        long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*)"+from,Long.class,args.toArray()));
++        args.add(page.size());args.add(page.offset());
++        var items=jdbc.query("SELECT r.id,r.order_id,r.score,r.hidden,r.created_at,o.title_snapshot,s.nickname AS seller,b.nickname AS author"+from+" ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",
++            (rs,n)->new AdminReview(rs.getLong("id"),rs.getLong("order_id"),rs.getString("title_snapshot"),rs.getString("seller"),rs.getString("author"),
++                rs.getInt("score"),rs.getBoolean("hidden"),time(rs)),args.toArray());
++        return PageResult.of(items,total,page);
++    }
+     public PageResult<PublicReview> publicForSeller(long seller,PageRequest page) {
+         long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) "+PUBLIC_FROM,Long.class,seller));
+         var items=jdbc.query("SELECT r.score,r.content,r.created_at,b.nickname AS author_nickname "+PUBLIC_FROM+" ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",
+--- a/src/main/java/com/campus/market/module/trade/service/ReviewService.java
++++ b/src/main/java/com/campus/market/module/trade/service/ReviewService.java
+@@ -23,6 +23,8 @@
+         this.states=states;this.reviews=reviews;this.products=products;this.orders=orders;this.moderation=moderation;this.access=access;
+     }
+     public record Created(long reviewId) {}
++    public record SellerOverview(long sellerId,String sellerNickname,ReviewRepository.Summary summary) {}
++    public record SellerPage(SellerOverview seller,PageResult<ReviewRepository.PublicReview> reviews) {}
+     @Transactional(rollbackFor=Exception.class)
+     public Created create(SessionUser actor,long orderId,Integer score,String value) {
+         String content=TradeStateService.reason(value);
+@@ -45,6 +47,24 @@
+         if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
+         if(!reviews.sellerExists(id)) throw fail(ErrorCode.NOT_FOUND);
+         return reviews.publicForSeller(id,PageRequest.of(page,null));
++    }
++    @Transactional(readOnly=true)
++    public java.util.Optional<SellerOverview> publicOverview(long id) {
++        if(id<=0) throw fail(ErrorCode.INVALID_ARGUMENT);
++        return reviews.sellerNickname(id).map(name->new SellerOverview(id,name,reviews.publicSummary(id)));
++    }
++    @Transactional(readOnly=true)
++    public SellerPage sellerPage(long id,Integer page) {
++        var paging=PageRequest.of(page,null);
++        var seller=publicOverview(id).orElseThrow(()->fail(ErrorCode.NOT_FOUND));
++        return new SellerPage(seller,reviews.publicForSeller(id,paging));
++    }
++    @Transactional(readOnly=true)
++    public PageResult<ReviewRepository.AdminReview> administration(SessionUser actor,String visibility,Long orderId,Integer page) {
++        access.admin(actor);
++        if(!java.util.Set.of("all","visible","hidden").contains(visibility==null?"":visibility) || (orderId!=null && orderId<=0))
++            throw fail(ErrorCode.INVALID_ARGUMENT);
++        return reviews.administration(visibility,orderId,PageRequest.of(page,null));
+     }
+     @Transactional(readOnly=true)
+     public ReviewRepository.Evidence evidence(SessionUser actor,long id) {
+--- a/src/main/resources/templates/product/detail.html
++++ b/src/main/resources/templates/product/detail.html
+@@ -17,6 +17,11 @@
+       <div class="product-price"><small>¥</small><span th:text="${product.price}"></span></div>
+       <dl class="product-facts"><div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div><div><dt>校园区域</dt><dd><span th:text="${product.areaName}"></span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></dd></div><div><dt>发布者</dt><dd th:text="${product.sellerNickname}"></dd></div><div><dt>发布时间</dt><dd><time th:datetime="${product.publishedAt}" th:text="${#temporals.format(product.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></dd></div><div><dt>收藏人数</dt><dd th:text="${product.favoriteCount}"></dd></div></dl>
+       <p class="detail-status">审核通过 · 在售</p>
++      <div th:if="${sellerReview != null}" class="seller-review-overview">
++        <p th:if="${sellerReview.summary.count > 0}">卖家公开评价：<span th:text="${sellerReview.summary.count}"></span>条，平均<span th:text="${sellerReview.summary.averageScore}"></span>分</p>
++        <p th:if="${sellerReview.summary.count == 0}">卖家暂无公开交易评价。</p>
++        <a class="text-link" th:href="@{/seller/{id}/reviews(id=${sellerReview.sellerId})}">查看卖家交易评价</a>
++      </div>
+       <div class="detail-actions"><a th:if="${currentUser == null}" class="button button-outline" th:href="@{/login(required=true)}">登录后收藏</a><form th:if="${currentUser != null and !favorited}" th:action="@{/favorites/{id}/add(id=${product.id})}" method="post"><button type="submit" class="button"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>收藏好物</button></form><form th:if="${currentUser != null and favorited}" th:action="@{/favorites/{id}/remove(id=${product.id})}" method="post"><button type="submit" class="button button-outline">已收藏 · 取消收藏</button></form><a class="text-link" th:href="@{/user/favorites}">我的收藏</a></div>
+       <div class="purchase-entry">
+         <p th:if="${purchase.ownProduct}" class="detail-hint">这是你发布的商品。</p>
+--- a/src/main/resources/templates/review/seller.html
++++ b/src/main/resources/templates/review/seller.html
+@@ -0,0 +1,16 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/product/list}">← 返回商品列表</a>
++  <div class="collection-heading"><div><p class="eyebrow">SELLER REVIEWS</p><h1><span th:text="${seller.sellerNickname}"></span>的交易评价</h1>
++    <p th:if="${seller.summary.count > 0}">公开评价<span th:text="${seller.summary.count}"></span>条，平均<span th:text="${seller.summary.averageScore}"></span>分</p>
++    <p class="intro">仅展示符合公开条件的已完成交易评价。</p></div></div>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>这一页暂无公开评价</h2>
++    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <div class="wanted-card-top"><strong th:text="${item.score + '分'}"></strong><span th:text="${item.authorNickname}"></span>
++      <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm')}"></time></div>
++    <p class="plain-content" th:text="${item.content}"></p>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/trade-admin/review.html
++++ b/src/main/resources/templates/trade-admin/review.html
+@@ -1,9 +1,10 @@
+ <!DOCTYPE html>
+ <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+-<body><section class="container member-page collection-page"><h1>评价管理</h1><article class="my-wanted-card">
++<body><section class="container member-page collection-page"><a class="breadcrumb-link" th:href="@{/admin/trade/reviews}">← 返回评价列表</a><h1>评价管理</h1><article class="my-wanted-card">
+   <p>评价编号：<span th:text="${review.reviewId}"></span>；订单编号：<span th:text="${review.orderId}"></span></p>
+   <p th:text="'评分：' + ${review.score} + '分'"></p><h2>原始评价证据</h2><p th:text="${review.content}"></p>
+   <p th:if="${review.hidden}">该评价已屏蔽。原因：<span th:text="${review.hiddenReason}"></span></p>
++  <p><a class="text-link" th:href="@{/admin/trade/products/{id}(id=${review.productId})}">查看商品处置</a></p>
+   <form th:if="${!review.hidden}" method="post" th:action="@{/admin/trade/reviews/{id}/hide(id=${review.reviewId})}">
+     <label for="hide-reason">屏蔽原因</label><input id="hide-reason" name="reason" maxlength="300" required>
+     <button class="button" type="submit">屏蔽评价并保留证据</button>
+--- a/src/main/resources/templates/trade-admin/reviews.html
++++ b/src/main/resources/templates/trade-admin/reviews.html
+@@ -0,0 +1,25 @@
++<!DOCTYPE html>
++<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
++<body><section class="container member-page collection-page">
++  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
++  <div class="collection-heading"><div><p class="eyebrow">REVIEW MANAGEMENT</p><h1>评价管理</h1>
++    <p class="intro">筛选评价后查看原文证据，屏蔽时需填写原因。</p></div></div>
++  <form method="get" th:action="@{/admin/trade/reviews}" class="account-form wanted-form">
++    <div class="wanted-form-row"><div class="form-field"><label for="review-visibility">显示状态</label>
++      <select id="review-visibility" name="visibility"><option value="all" th:selected="${visibility == 'all'}">全部评价</option>
++        <option value="visible" th:selected="${visibility == 'visible'}">未屏蔽</option><option value="hidden" th:selected="${visibility == 'hidden'}">已屏蔽</option></select></div>
++      <div class="form-field"><label for="review-order">订单编号（选填）</label><input id="review-order" name="orderId" type="number" min="1" step="1" th:value="${orderId}"></div></div>
++    <div class="inline-actions"><button class="button" type="submit">筛选评价</button><a class="button button-outline" th:href="@{/admin/trade/reviews}">重置筛选</a></div>
++  </form>
++  <p>符合条件：<span th:text="${result.total}"></span>条评价</p>
++  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的评价</h2>
++    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
++  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
++    <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.hidden ? '已屏蔽' : '未屏蔽'}"></span><strong th:text="${item.score + '分'}"></strong></div>
++    <h2 th:text="${item.titleSnapshot}"></h2><p>评价编号：<span th:text="${item.reviewId}"></span>；订单编号：<span th:text="${item.orderId}"></span></p>
++    <p>卖家：<span th:text="${item.sellerNickname}"></span>；评价者：<span th:text="${item.authorNickname}"></span></p>
++    <p>提交时间：<time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
++    <a class="button button-outline" th:href="@{/admin/trade/reviews/{id}(id=${item.reviewId})}">查看原文与处置</a>
++  </article></div>
++  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
++</section></body></html>
+--- a/src/main/resources/templates/user/center.html
++++ b/src/main/resources/templates/user/center.html
+@@ -8,6 +8,7 @@
+   </div>
+   <div class="member-section-heading"><div><h2>我的校园生活</h2><p>资料、好物与交易记录，从这里开始。</p></div><a th:href="@{/} + '#market'" class="text-link">去逛校园好物 →</a></div>
+   <div class="member-grid">
++    <a th:if="${currentUser.role.name() == 'ADMIN'}" class="member-entry" th:href="@{/admin/trade/reviews}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span><div><h3>评价管理</h3><p>按订单和显示状态筛选，查看原文并处置</p><span class="entry-status ready">管理员入口</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a th:if="${canDownloadSource == true}" class="member-entry team-download-entry" href="/team-downloads/"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg></span><div><h3>源码下载</h3><p>获取最新源码包，继续开发各自模块</p><span class="entry-status ready">组内专用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a class="member-entry profile-entry" th:href="@{/user/profile}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span><div><h3>个人资料</h3><p>查看账号，修改昵称和联系方式</p><span class="entry-status ready">可以使用</span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+     <a class="member-entry" th:each="entry : ${memberSections}" th:href="@{${entry.path}}"><span class="member-entry-icon"><svg class="icon" aria-hidden="true"><use th:href="'#' + ${entry.icon}"/></svg></span><div><h3 th:text="${entry.title}">我的商品</h3><p th:text="${entry.description}">查看本人的记录</p><span class="entry-status" th:classappend="${memberAvailability[entry.slug] ? 'ready' : ''}" th:text="${memberAvailability[entry.slug] ? '可以使用' : '业务待接入'}"></span></div><span class="entry-arrow" aria-hidden="true">→</span></a>
+--- a/src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java
+@@ -0,0 +1,22 @@
++package com.campus.market;
++
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.context.ActiveProfiles;
++import static org.assertj.core.api.Assertions.*;
++
++@SpringBootTest(properties={
++    "spring.datasource.url=jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_market_b1_test?connectionTimeZone=Asia/Shanghai",
++    "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver","spring.flyway.enabled=true",
++    "spring.sql.init.mode=never","market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@ActiveProfiles(value="mysql",inheritProfiles=false)
++@EnabledIfSystemProperty(named="review.entries.mysql",matches="true")
++class ReviewEntryMySqlIntegrationTest extends ReviewEntryWebIntegrationTest {
++    @BeforeAll static void guard(@Autowired JdbcTemplate jdbc) {
++        assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo("campus_market_b1_test");
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='013' AND success=TRUE",Long.class)).isEqualTo(1);
++    }
++}
+--- a/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
+@@ -0,0 +1,150 @@
++package com.campus.market;
++
++import java.util.*;
++import org.junit.jupiter.api.*;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.mock.web.MockHttpSession;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++import com.campus.market.common.auth.*;
++import com.campus.market.common.status.Role;
++import com.campus.market.module.trade.service.*;
++import static org.assertj.core.api.Assertions.*;
++import static org.hamcrest.Matchers.*;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++
++@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:review_entries;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
++    "market.preview-seed=false","market.product-images.cleanup-enabled=false"})
++@AutoConfigureMockMvc @ActiveProfiles("preview") @Transactional
++class ReviewEntryWebIntegrationTest {
++    static final SessionUser SELLER=new SessionUser(980001,"评价卖家",Role.USER),BUYER=new SessionUser(980002,"评价买家",Role.USER),
++        OTHER=new SessionUser(980003,"其他用户",Role.USER),ADMIN=new SessionUser(980004,"评价管理员",Role.ADMIN);
++    @Autowired MockMvc mvc;@Autowired JdbcTemplate jdbc;@Autowired ReviewService reviews;@Autowired TradeStateService states;
++    long nextProduct;
++    record Fixture(long product,long order,long review) {}
++    @BeforeEach void data() {
++        jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(980001,'PRIVATE_ACCOUNT_SELLER','PRIVATE_HASH','评价卖家','USER','PRIVATE_CONTACT_SELLER'),(980002,'PRIVATE_ACCOUNT_BUYER','PRIVATE_HASH','评价买家','USER','PRIVATE_CONTACT_BUYER'),(980003,'PRIVATE_ACCOUNT_OTHER','PRIVATE_HASH','其他用户','USER',NULL),(980004,'PRIVATE_ACCOUNT_ADMIN','PRIVATE_HASH','评价管理员','ADMIN',NULL)");
++        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(980099,'评价测试区')");nextProduct=980010;product("当前在售教材");
++    }
++    long product(String title) {
++        long id=nextProduct++;
++        jdbc.update("INSERT INTO products(id,seller_id,title,category_id,area_id,building_number,price,description,audit_status,trade_status) VALUES(?,980001,?,1,980099,15,10,'合成测试','APPROVED','ON_SALE')",id,title);
++        return id;
++    }
++    Fixture review(int score,String content) {
++        long p=product("交易教材"),o=states.createOrder(BUYER,p).orderId();states.acceptOrder(SELLER,o);states.completeOrder(BUYER,o);
++        return new Fixture(p,o,reviews.create(BUYER,o,score,content).reviewId());
++    }
++    MockHttpSession session(SessionUser actor) {var s=new MockHttpSession();s.setAttribute(SessionKeys.CURRENT_USER,actor);return s;}
++    String sellerPath() {return "/seller/"+SELLER.id()+"/reviews";}
++    String publicApi() {return "/api/public/sellers/"+SELLER.id()+"/reviews";}
++    @Test void productDetailsLinkToPublicReviewsAndShowTheirFilteredAverage() throws Exception {
++        review(5,"公开评价甲");review(3,"公开评价乙");var hidden=review(1,"HIDDEN_BODY");reviews.hide(ADMIN,hidden.review(),"不公开");
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(content().string(containsString(sellerPath()))).andExpect(content().string(containsString("4.0")))
++            .andExpect(content().string(not(containsString("HIDDEN_BODY"))));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);
++        assertThat(summary.averageScore()).isEqualByComparingTo("4.0");
++        mvc.perform(get("/api/public/products/980010")).andExpect(status().isOk()).andExpect(jsonPath("$.data.sellerId").doesNotExist());
++    }
++    @Test void publicPageAndApiEscapeTextAndNeverExposePrivateOrderOrAccountData() throws Exception {
++        var f=review(5,"<script>PUBLIC_REVIEW</script>");jdbc.update("UPDATE users SET nickname=? WHERE id=?","<b>买家</b>",BUYER.id());
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(content().string(containsString("&lt;script&gt;PUBLIC_REVIEW&lt;/script&gt;")))
++            .andExpect(content().string(containsString("&lt;b&gt;买家&lt;/b&gt;")))
++            .andExpect(content().string(not(containsString("<script>PUBLIC_REVIEW"))))
++            .andExpect(content().string(not(containsString("PRIVATE_"))))
++            .andExpect(content().string(not(containsString("/order/"+f.order()))));
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
++            .andExpect(jsonPath("$.data.items[0].orderId").doesNotExist()).andExpect(jsonPath("$.data.items[0].reviewId").doesNotExist())
++            .andExpect(content().string(not(containsString("PRIVATE_"))));
++    }
++    @Test void publicListAndSummaryExcludeHiddenDeletedBlockedAndUnfinishedTransactions() throws Exception {
++        review(5,"VISIBLE_ONLY");var hidden=review(1,"HIDDEN_ONLY");reviews.hide(ADMIN,hidden.review(),"屏蔽");
++        var deleted=review(1,"DELETED_ONLY");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
++        var blocked=review(1,"BLOCKED_ONLY");states.forceOffShelf(ADMIN,blocked.product(),"屏蔽商品");
++        var unfinished=review(1,"UNFINISHED_ONLY");jdbc.update("UPDATE orders SET status='REJECTED' WHERE id=?",unfinished.order());
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("VISIBLE_ONLY")))
++            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(not(containsString("DELETED_ONLY"))))
++            .andExpect(content().string(not(containsString("BLOCKED_ONLY")))).andExpect(content().string(not(containsString("UNFINISHED_ONLY"))));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(1);assertThat(summary.averageScore()).isEqualByComparingTo("5.0");
++    }
++    @Test void emptyDisabledAndMissingSellersHaveExplicitResults() throws Exception {
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("暂无公开评价")));
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isNull();
++        jdbc.update("UPDATE users SET enabled=FALSE WHERE id=?",SELLER.id());
++        mvc.perform(get(sellerPath())).andExpect(status().isNotFound());mvc.perform(get(publicApi())).andExpect(status().isNotFound());
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(content().string(not(containsString("查看卖家交易评价"))));
++        mvc.perform(get("/seller/99999999/reviews")).andExpect(status().isNotFound());mvc.perform(get("/seller/0/reviews")).andExpect(status().isBadRequest());
++    }
++    @Test void publicReviewsPaginateByTimeThenIdWithTwelvePerPage() throws Exception {
++        for(int i=0;i<13;i++) review(5,"PAGED_REVIEW_"+String.format("%02d",i));
++        jdbc.update("UPDATE reviews SET created_at='2026-01-01 12:00:00' WHERE author_id=?",BUYER.id());
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(13))
++            .andExpect(jsonPath("$.data.items.length()").value(12)).andExpect(jsonPath("$.data.items[0].content").value("PAGED_REVIEW_12"));
++        mvc.perform(get(sellerPath())).andExpect(content().string(containsString("page=2")));
++        mvc.perform(get(sellerPath()).param("page","2")).andExpect(status().isOk()).andExpect(content().string(containsString("PAGED_REVIEW_00")))
++            .andExpect(content().string(not(containsString("PAGED_REVIEW_12"))));
++    }
++    @Test void publicRoutesRejectInvalidDuplicateOrUnapprovedParameters() throws Exception {
++        for(String page:List.of("0","-1","2147483648","word")) mvc.perform(get(sellerPath()).param("page",page)).andExpect(status().isBadRequest());
++        mvc.perform(get(sellerPath()).param("page","1","2")).andExpect(status().isBadRequest());
++        mvc.perform(get(sellerPath()).param("hidden","true")).andExpect(status().isBadRequest());
++        mvc.perform(get(publicApi()).param("orderId","1")).andExpect(status().isBadRequest());
++    }
++    @Test void administrationAndItsCenterLinkRequireCurrentAdministratorPrivileges() throws Exception {
++        mvc.perform(get("/admin/trade/reviews")).andExpect(redirectedUrl("/login?required=true"));
++        mvc.perform(get("/api/admin/trade/reviews")).andExpect(status().isUnauthorized());
++        for(var actor:List.of(BUYER,SELLER,OTHER)) mvc.perform(get("/admin/trade/reviews").session(session(actor))).andExpect(status().isForbidden());
++        mvc.perform(get("/user/center").session(session(ADMIN))).andExpect(content().string(containsString("href=\"/admin/trade/reviews\"")));
++        mvc.perform(get("/user/center").session(session(BUYER))).andExpect(content().string(not(containsString("href=\"/admin/trade/reviews\""))));
++        jdbc.update("UPDATE users SET role='USER' WHERE id=?",ADMIN.id());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isForbidden());
++        assertThatThrownBy(()->reviews.administration(ADMIN,"all",null,1)).isInstanceOf(com.campus.market.common.exception.BusinessException.class);
++    }
++    @Test void administrationFiltersByVisibilityAndOrderWithoutReturningReviewBodies() throws Exception {
++        var visible=review(5,"VISIBLE_BODY");var hidden=review(1,"PRIVATE_HIDDEN_BODY");reviews.hide(ADMIN,hidden.review(),"HIDDEN_REASON");
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
++            .andExpect(jsonPath("$.data.items[0].content").doesNotExist()).andExpect(content().string(not(containsString("PRIVATE_HIDDEN_BODY"))));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden"))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].reviewId").value(hidden.review()));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","visible").param("orderId",Long.toString(visible.order())))
++            .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].reviewId").value(visible.review()));
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN))).andExpect(status().isOk())
++            .andExpect(content().string(containsString("/admin/trade/reviews/"+hidden.review()))).andExpect(header().string("Cache-Control","no-store"));
++    }
++    @Test void administrationPaginationPreservesTheAppliedFilterAndEscapesTitles() throws Exception {
++        for(int i=0;i<13;i++) {var f=review(5,"评价");reviews.hide(ADMIN,f.review(),"筛选测试");}
++        jdbc.update("UPDATE orders SET title_snapshot=? WHERE buyer_id=?","<img src=x onerror=alert(1)>",BUYER.id());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden"))
++            .andExpect(status().isOk()).andExpect(content().string(containsString("visibility=hidden")))
++            .andExpect(content().string(containsString("page=2"))).andExpect(content().string(containsString("&lt;img")));
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility","hidden").param("page","2"))
++            .andExpect(jsonPath("$.data.items.length()").value(1));
++    }
++    @Test void administrationRejectsInvalidFiltersAndInjectedFields() throws Exception {
++        for(String visibility:List.of("unknown","hidden' OR 1=1","TRUE")) mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("visibility",visibility)).andExpect(status().isBadRequest());
++        for(String id:List.of("0","-1","1.5","word")) mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("orderId",id)).andExpect(status().isBadRequest());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("orderId","1","2")).andExpect(status().isBadRequest());
++        mvc.perform(get("/api/admin/trade/reviews").session(session(ADMIN)).param("hiddenBy","1")).andExpect(status().isBadRequest());
++        mvc.perform(get("/admin/trade/reviews").session(session(ADMIN)).param("page","0")).andExpect(status().isBadRequest());
++    }
++    @Test void administratorCanNavigateToEvidenceAndHideWithCsrfWhileKeepingOriginalEvidence() throws Exception {
++        var f=review(5,"<script>ORIGINAL_EVIDENCE</script>");String route="/admin/trade/reviews/"+f.review();
++        mvc.perform(get(route).session(session(ADMIN))).andExpect(status().isOk()).andExpect(content().string(containsString("返回评价列表")))
++            .andExpect(content().string(containsString("&lt;script&gt;ORIGINAL_EVIDENCE&lt;/script&gt;")));
++        mvc.perform(post(route+"/hide").session(session(ADMIN)).contentType("application/x-www-form-urlencoded").param("reason","屏蔽测试")).andExpect(status().isForbidden());
++        mvc.perform(post(route+"/hide").session(session(ADMIN)).with(csrf()).contentType("application/x-www-form-urlencoded").param("reason","屏蔽测试"))
++            .andExpect(redirectedUrl(route));
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(not(containsString("ORIGINAL_EVIDENCE"))));
++        mvc.perform(get(route).session(session(ADMIN))).andExpect(status().isOk()).andExpect(content().string(containsString("ORIGINAL_EVIDENCE")))
++            .andExpect(content().string(containsString("屏蔽测试")));
++        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs WHERE review_id=? AND action='HIDE_REVIEW'",Long.class,f.review())).isEqualTo(1);
++    }
++}

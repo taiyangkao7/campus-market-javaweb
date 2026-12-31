@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page">
+  <script defer th:src="@{/js/product-management.js(v='b2-gallery-1')}"></script>
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="collection-heading">
+    <div><p class="eyebrow">MY FINDS</p><h1>我的商品</h1>
+      <p class="intro">待审核商品仅本人可见，审核通过后才能公开展示。</p></div>
+    <a class="button" th:href="@{/product/new}">发布闲置</a>
+  </div>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}">
+    <h2>还没有发布商品</h2><p>整理一件闲置，让它在校园里继续发挥价值。</p>
+    <a class="text-link" th:if="${result.page > 1}" th:href="${navigation.first}">返回第一页</a>
+  </div>
+  <div class="my-wanted-list">
+    <article class="my-wanted-card" th:each="item : ${result.items}">
+      <div class="wanted-card-top">
+        <span class="wanted-badge" th:text="${item.auditStatus.label()}"></span>
+        <span class="wanted-badge" th:text="${item.tradeStatus.label()}"></span>
+        <span class="budget" th:text="'¥' + ${item.price}"></span>
+      </div>
+      <div class="product-image"><img th:src="${item.imageUrl}" th:alt="${item.title}" width="160" height="120" style="display:block;width:160px;height:120px;max-width:100%;object-fit:cover;border-radius:10px" data-image-fallback></div>
+      <h2 th:text="${item.title}"></h2>
+      <div class="wanted-meta">
+        <span th:text="${item.categoryName} + ' · ' + ${item.areaName}"></span><span th:if="${item.building != null}" th:text="${item.building + '栋'}"></span>
+        <time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm')}"></time>
+      </div>
+      <div class="inline-actions">
+        <a class="button button-outline" th:if="${item.editable}" th:href="@{/product/{id}/edit(id=${item.id})}">修改商品与照片</a>
+        <form th:if="${item.offShelfAllowed}" th:action="@{/product/{id}/off-shelf(id=${item.id})}" method="post" data-product-confirm="确认下架这件商品？下架后将停止公开展示。">
+          <button type="submit" class="button button-outline">下架</button>
+        </form>
+        <form th:if="${item.republishAllowed}" th:action="@{/product/{id}/republish(id=${item.id})}" method="post" data-product-confirm="确认重新发布？需要重新审核，通过后才会公开。">
+          <button type="submit" class="button button-outline">重新提交审核</button>
+        </form>
+        <form th:if="${item.deleteAllowed}" th:action="@{/product/{id}/delete(id=${item.id})}" method="post" data-product-confirm="确认删除这件商品？它将从我的商品中隐藏，此操作不能在页面撤销。已有交易历史仍保留。">
+          <button type="submit" class="button button-outline">删除商品</button>
+        </form>
+      </div>
+      <p class="intro" th:if="${!item.deleteAllowed}">商品有进行中订单，暂不能修改、下架或删除。</p>
+      <a class="text-link" th:if="${item.auditStatus.name() == 'APPROVED' and item.tradeStatus.name() == 'ON_SALE'}"
+         th:href="@{/product/detail/{id}(id=${item.id})}">查看公开详情</a>
+    </article>
+  </div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

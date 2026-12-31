@@ -1,0 +1,33 @@
+{
+  "baseline": "campus-market_received_reviews_20261029.zip",
+  "baselineSha256": "a0aee90c29c0333124a0af0c939dbec3f9774c6c111342030c2385117870ab47",
+  "businessSourceIdentical": true,
+  "newMigrations": 0,
+  "changes": [
+    {
+      "path": "src/test/java/com/campus/market/PerformanceDatabaseGuard.java",
+      "before": null,
+      "after": "d8fcb9157eb15dbc1f594b0e9ab66497328055d0da9f0bdc98f47343de476b4b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/PerformanceDatabaseGuardTest.java",
+      "before": null,
+      "after": "c6337345bc1943e179f9c0493cce1089c50166b3e19a2fc0f1bc8cd61b97cf37"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradePerformanceMySqlTest.java",
+      "before": null,
+      "after": "88571aa4654e164a519c5a43cfb2601ab1914b19b3df2dba7b7b76791f0581ad"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "before": "320c1f6907ce4b24d05762fd43b0e2210d31118f6c758b17798f05a3b86c961e",
+      "after": "4d72bec0d94c08eb3f03210a5ea1d276239604b2719d04d252a858338dd75399"
+    },
+    {
+      "path": "scripts/measure-trade-performance.ps1",
+      "before": null,
+      "after": "5cb27adbd3ee126cf89159a96c031a46a1c761c2ae1246f05a927cc490bcedc1"
+    }
+  ]
+}

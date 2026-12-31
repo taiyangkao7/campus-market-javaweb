@@ -1,0 +1,102 @@
+{
+  "baseline": "campus-market_team_handoff_latest_20261027.zip",
+  "target": "20261029-combined-install-fix",
+  "files": [
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java",
+      "kind": "code",
+      "before_sha256": "c720737b0a06a64028186738d254a15d97018c1e6f6de5d1c6875f1f74eb2934",
+      "after_sha256": "a0ff8767e12447e4d28e3dcb9c2c589520f0158714fc5a1d60a563114e35fae8"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java",
+      "kind": "code",
+      "before_sha256": "ca0937a74512fd8d5e178e82969d97387939817bad34b568b7e4cbcbc7f376ff",
+      "after_sha256": "4fb9cb333e19da15b7a7ede7d1109dda7d1d79d7f7291bb8cde1d3c36041ee9c"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java",
+      "kind": "code",
+      "before_sha256": "a8048c1a04d147e1d1f493f1c2e3fe406632ab1cb7c8ec9d046bcc3fd829555a",
+      "after_sha256": "d108edb62b97477ef0ded9170d061009019b485009ce6c45645ac47cb244b6d5"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/TradeModerationQueryService.java",
+      "kind": "code",
+      "before_sha256": null,
+      "after_sha256": "e42380d082c413dd7dd59180f9ef5d2b3e823f88e693e3aaf5e24dfdec727634"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/product.html",
+      "kind": "code",
+      "before_sha256": "6d3db4b7f8c860d58d4bb0b55bfbda8898f20acb7d33ce7c061fc8bed5c36dde",
+      "after_sha256": "56e45a4b23f0a1b5ad153baab6ead2f4dcb2d0052ef0448ffb4b8850c3eaf150"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/products.html",
+      "kind": "code",
+      "before_sha256": null,
+      "after_sha256": "3520bd0bb05f99fbd8ef806be8e4132f4eae49fca0b327450086c7102479c74a"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/reviews.html",
+      "kind": "code",
+      "before_sha256": "bd5fb28badc1a9ce33c159daeeda9d884bc58d253797f7bd2c6d86f0c379035b",
+      "after_sha256": "3e1fcca1a5307f5992ff71dbd42c703a8fee4597fc8d3da4055a457fdabeb30a"
+    },
+    {
+      "path": "src/main/resources/templates/user/center.html",
+      "kind": "code",
+      "before_sha256": "62e769461a7d70b5dcc03e8ae58039da8241d8b13d48d21d0d1d04233d009935",
+      "after_sha256": "f4e7c25183442fa202246abebabcc10ff0b492ddcd1d649ab3d311f30b68d5ef"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java",
+      "kind": "code",
+      "before_sha256": "b4fea1af0fcf4aefedbf5ba2e81f79b8ae27fa4f1045ec916d72b43f511b9c63",
+      "after_sha256": "1e17625edc97976f462913d5284a558a8bf7e6254f6385d957531a29ad612759"
+    },
+    {
+      "path": "src/test/java/com/campus/market/StatisticsChartIntegrationTest.java",
+      "kind": "code",
+      "before_sha256": "19764d3f380792d94e550286e08d36b06e26c9ede55fbc8867ab10b7a27166ec",
+      "after_sha256": "56f689d934c48267a37e22bb88d454936843566aa03ab3038e00ab863ef494e9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeModerationEntryMySqlIntegrationTest.java",
+      "kind": "code",
+      "before_sha256": null,
+      "after_sha256": "c4bd862b3f4c6e2df9ce673ef12a7041560cfd88f80c87814bbbe03db6f28072"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeModerationEntryWebIntegrationTest.java",
+      "kind": "code",
+      "before_sha256": null,
+      "after_sha256": "63dad3229ae8eadaf865dae5f5ccfc25e6773c0007e92bbe3e8a5891172b5240"
+    },
+    {
+      "path": "scripts/build-evidence.ps1",
+      "kind": "code",
+      "before_sha256": "8f8cb3e9ddd012cf26de4c2849db459268540306854b341af8be65f9956fc96d",
+      "after_sha256": "1a4f876f71c1734e9d62042a871e3c51edecf0018a24d4bf3ddee7a5e49dcff0"
+    },
+    {
+      "path": "scripts/test-build-evidence.ps1",
+      "kind": "code",
+      "before_sha256": null,
+      "after_sha256": "b777d6a159c0f5b8f580e302a0cf7425b57ce6d408bc776a148f5e0c8bb971ab"
+    },
+    {
+      "path": "docs/UPDATE_20261029.md",
+      "kind": "document",
+      "before_sha256": null,
+      "after_sha256": "f0bef1b0c98949ffa204e546eae96e438bc4124bc6b5e8aa18d1d7a7ee19922a"
+    },
+    {
+      "path": "docs/VERIFICATION_20261029.md",
+      "kind": "document",
+      "before_sha256": null,
+      "after_sha256": "9452465e80ff72b69885cbc09f943c5381fb65f032b5325d1adc94fd396df1b1"
+    }
+  ]
+}

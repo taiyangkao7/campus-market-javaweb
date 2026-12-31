@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="container statistics-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">后台管理 · 统计</p>
+      <h1>统计展示</h1>
+      <p class="intro">每天上架了多少商铺、成交了多少商品；只统计真实入库的数据，订单模块上线后成交口径再细化。</p>
+    </div>
+    <div class="admin-links">
+      <a class="button button-ghost" th:href="@{/admin/announcement/list}" th:if="${currentUser != null && currentUser.role.name() == 'ADMIN'}">公告管理</a>
+      <a class="button button-ghost" th:href="@{/admin/user/list}" th:if="${currentUser != null && currentUser.role.name() == 'ADMIN'}">用户管理</a>
+      <form class="inline-form" method="post" th:action="@{/admin/statistics/reset}"
+            th:if="${currentUser != null && currentUser.role.name() == 'ADMIN'}"
+            onsubmit="return confirm('确定清空统计吗？商品数据不会被删除，清空后新产生的数据会重新计入。');">
+        <input type="hidden" name="days" th:value="${days}">
+        <button type="submit" class="button button-ghost danger">清空统计</button>
+      </form>
+    </div>
+  </div>
+  <p class="muted chart-reset-note" th:if="${resetAtText != null}">统计已于 <span th:text="${resetAtText}">2026-10-19 20:30</span> 清空，之后产生的数据会重新计入。</p>
+  <div class="stat-grid">
+    <div class="stat-card"><span class="stat-label">上架商铺</span><strong th:text="${chart.totals.shopTotal}">0</strong><span class="muted">累计发布过商品的卖家数</span></div>
+    <div class="stat-card"><span class="stat-label">商品总数</span><strong th:text="${chart.totals.productTotal}">0</strong><span class="muted">在售 <span th:text="${chart.totals.onSaleProducts}">0</span> · 已下单 <span th:text="${chart.totals.orderedProducts}">0</span></span></div>
+    <div class="stat-card"><span class="stat-label">成交商品</span><strong th:text="${chart.totals.soldProducts}">0</strong><span class="muted">交易成功（已售出）</span></div>
+    <div class="stat-card"><span class="stat-label">成交率</span><strong th:text="${chart.totals.soldRate} + '%'">0%</strong><span class="muted">成交商品 ÷（新发布商品 + 清零后成交的旧商品）</span></div>
+  </div>
+  <div class="section-heading">
+    <div><p class="eyebrow">TREND</p><h2>每日上架商铺与成交</h2></div>
+    <form class="inline-form" method="get" th:action="@{/admin/statistics}">
+      <label class="filter-field">统计范围
+        <select name="days" onchange="this.form.submit()">
+          <option value="7" th:selected="${days == 7}">最近 7 天</option>
+          <option value="14" th:selected="${days == 14}">最近 14 天</option>
+          <option value="30" th:selected="${days == 30}">最近 30 天</option>
+        </select>
+      </label>
+      <label class="filter-field">起 <input type="date" name="from" th:value="${fromText}"></label>
+      <label class="filter-field">止 <input type="date" name="to" th:value="${toText}"></label>
+      <button type="submit" class="button button-small">按日期查看</button>
+    </form>
+  </div>
+  <div class="chart-panel">
+    <div id="shop-trade-chart" class="chart-canvas" role="img" aria-label="每日上架商铺数与成交商品数柱状图"></div>
+    <p class="chart-empty" th:hidden="${chart.totals.productTotal > 0}">还没有商品数据，暂时没有可展示的趋势。</p>
+    <p class="chart-fallback" hidden>图表组件未加载，下方表格给出同样的数据。</p>
+  </div>
+  <table class="admin-table chart-table">
+    <caption class="muted">同一份数据的文字版，便于核对</caption>
+    <thead><tr><th scope="col">日期</th><th scope="col">上架商铺</th><th scope="col">成交商品</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${chart.dailyShopAndSold}">
+        <td th:text="${row.date}">2026-10-19</td>
+        <td th:text="${row.shops}">0</td>
+        <td th:text="${row.sold}">0</td>
+      </tr>
+    </tbody>
+  </table>
+  <script defer th:src="@{/js/vendor/echarts.min.js}"></script>
+<script defer th:src="@{/js/admin-statistics.js}" th:attr="data-endpoint=@{/admin/statistics/chart-data}"></script>
+</section>
+</body>
+</html>

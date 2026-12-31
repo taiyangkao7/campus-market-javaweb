@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>本机验收回执</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#172d22;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px 110px}h1{font-size:28px;line-height:1.4}h2{font-size:20px;line-height:1.5}
+.intro,article{background:white;border:1px solid #d7dfd6;border-radius:12px;padding:20px;margin:18px 0;overflow-wrap:anywhere}
+.muted{color:#506254}label{display:block;font-weight:600;margin:14px 0 5px}select,textarea,input,button{font:inherit;font-size:16px}
+select,textarea,input{display:block;width:100%;padding:10px;border:1px solid #8fa48f;border-radius:7px;min-height:46px;background:white;color:inherit}
+textarea{resize:vertical;min-height:90px}button{min-height:46px;padding:10px 16px;border:0;border-radius:8px;background:#245a3b;color:white;cursor:pointer}
+:focus-visible{outline:3px solid #bf6c17;outline-offset:3px}.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #d7dfd6;padding:12px 16px;display:flex;align-items:center;justify-content:center;gap:15px;flex-wrap:wrap}
+#message{color:#9d341e}small{display:block}p{margin:10px 0}@media(max-width:420px){main{padding-inline:12px;padding-bottom:160px}.intro,article{padding:16px}h1{font-size:24px}.bar button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>本机验收回执</h1>
+<section class="intro">
+<p id="identity"></p>
+<p id="candidate" class="muted"></p>
+<p>逐项操作后填写实际结果。未操作的项目保持“待测”，真实手机或连接条件不足时选择“受阻”并说明原因。</p>
+<p><strong>本页不会自动保存。</strong>填写后点击底部“下载本机回执JSON”，截图和日志放在下载JSON旁，在各行填写对应的相对文件名，例如“01迁移.png”或“证据/01迁移.log”。</p>
+<p>随后回到验收工具选择“提交填好的回执”，将生成包含证据的提交目录，压缩整个目录交给组长。源码仅在准备和提交时核对，运行中的网站版本仍需本人确认。</p>
+<small>密码、恢复码、Cookie和个人联系方式不要填入回执，截图先脱敏。本人填报通过仍需组内复核。</small>
+</section>
+<div id="cases"></div>
+<p id="message" role="alert" aria-live="polite"></p>
+</main>
+<footer class="bar"><span id="progress" aria-live="polite"></span><button id="download" type="button">下载本机回执JSON</button></footer>
+<script>
+'use strict';
+const data = /*__ACCEPTANCE_DATA__*/;
+const {receipt, definitions} = data;
+document.getElementById('identity').textContent = `成员：${receipt.member}；组内角色：${receipt.role}。`;
+document.getElementById('candidate').textContent = `候选：${receipt.sourceBefore.candidateId}；源码指纹：${receipt.sourceBefore.fingerprint}。`;
+const container = document.getElementById('cases');
+function paragraph(parent, text) { const p = document.createElement('p'); p.textContent = text; parent.append(p); }
+function field(parent, tag, id, title) { const label = document.createElement('label'); label.htmlFor=id; label.textContent=title; const input=document.createElement(tag); input.id=id; parent.append(label,input); return input; }
+const controls = new Map();
+for (const definition of definitions) {
+  const article=document.createElement('article'); const title=document.createElement('h2'); title.textContent=`${definition.id} ${definition.title}`; article.append(title);
+  paragraph(article,'操作身份：'+definition.actor); paragraph(article,'操作：'+definition.steps); paragraph(article,'预期：'+definition.expected); paragraph(article,'截图及记录：'+definition.screenshot);
+  const status=field(article,'select',definition.id+'-status','本人结果');
+  for (const [value,text] of [['PENDING','待测'],['PASS','通过'],['FAIL','失败'],['BLOCKED','受阻']]) { const option=document.createElement('option'); option.value=value; option.textContent=text; status.append(option); }
+  const note=field(article,'textarea',definition.id+'-note','实际结果或受阻原因'); note.maxLength=1500;
+  const evidence=field(article,'input',definition.id+'-evidence','证据相对文件名（通过、失败时必填）'); evidence.type='text'; evidence.maxLength=240;
+  controls.set(definition.id,{status,note,evidence}); container.append(article);
+}
+function progress() { const values=[...controls.values()].map(item=>item.status.value); document.getElementById('progress').textContent=`共${values.length}项，待测${values.filter(value=>value==='PENDING').length}项`; }
+container.addEventListener('change',progress); progress();
+document.getElementById('download').addEventListener('click',()=>{
+  const message=document.getElementById('message'); message.textContent='';
+  const cases=[];
+  for (const definition of definitions) {
+    const fields=controls.get(definition.id); const status=fields.status.value; const note=fields.note.value.trim(); const evidence=fields.evidence.value.trim();
+    if (status!=='PENDING' && !note) { message.textContent=`${definition.id}请填写实际结果或受阻原因。`; fields.note.focus(); return; }
+    if (['PASS','FAIL'].includes(status) && !evidence) { message.textContent=`${definition.id}请填写证据文件名。`; fields.evidence.focus(); return; }
+    cases.push({id:definition.id,status,note,evidence});
+  }
+  const exported={...receipt,cases,exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(exported,null,2)+'\n'],{type:'application/json;charset=utf-8'}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`member-draft-${receipt.role}-${receipt.runId}.json`; document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000); message.textContent='已发起下载。请在浏览器下载列表确认JSON已保存，再使用验收工具提交。';
+});
+</script>
+</body>
+</html>

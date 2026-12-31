@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">后台管理 · 举报证据</p>
+      <h1>留言证据</h1>
+      <p class="intro">此页面只对管理员开放。商品被删除或下架后，普通用户的留言举报入口返回 404，管理员仍可在这里核对留言原文。</p>
+    </div>
+  </div>
+
+  <p class="empty-hint" th:if="${evidence.hidden()}">这条留言已被隐藏，普通用户看不到它。</p>
+
+  <table class="admin-table">
+    <tbody>
+      <tr><th scope="row">留言编号</th><td th:text="${evidence.id()}">1</td></tr>
+      <tr><th scope="row">所属商品</th>
+        <td th:text="${evidence.productTitle() != null ? evidence.productTitle() : '（商品记录已不存在）'}">商品</td></tr>
+      <tr><th scope="row">商品状态</th><td th:text="${evidence.productState()}">在售</td></tr>
+      <tr><th scope="row">作者</th><td th:text="${evidence.author()}">作者</td></tr>
+      <tr><th scope="row">提交时间</th><td th:text="${evidence.createdAt()}">时间</td></tr>
+    </tbody>
+  </table>
+
+  <p class="eyebrow">留言原文</p>
+  <p th:text="${evidence.content()}">内容</p>
+
+  <p><a th:href="@{/admin/report/list}">返回举报受理</a></p>
+</section>
+</body>
+</html>

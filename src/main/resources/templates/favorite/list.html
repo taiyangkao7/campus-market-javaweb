@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container member-page collection-page">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <div class="collection-heading"><div><p class="eyebrow">MY FAVORITES</p><h1>我的收藏</h1><p class="intro" th:text="'共收藏 ' + ${result.total} + ' 件好物，让心动有迹可循。'"></p></div><a class="button button-outline" th:href="@{/product/list}">继续逛商品</a></div>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2 th:text="${result.total == 0 ? '还没有收藏好物' : '这一页没有收藏记录'}"></h2><p>遇到喜欢的物品，在详情页点一下收藏。</p><a class="text-link" th:if="${result.page > 1}" th:href="@{/user/favorites}">返回第一页</a></div>
+  <div class="favorite-grid">
+    <article class="favorite-card" th:each="item : ${result.items}">
+      <a th:if="${item.available}" class="favorite-thumb" th:href="@{/product/detail/{id}(id=${item.productId})}"><img th:src="@{${item.imageUrl}}" th:alt="${item.title}" width="400" height="300" loading="lazy" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"></a>
+      <div th:unless="${item.available}" class="favorite-thumb unavailable-thumb"><svg class="icon" aria-hidden="true"><use href="#icon-bag"/></svg><span>商品暂不可查看</span></div>
+      <div class="favorite-copy"><h2 th:if="${item.available}"><a th:href="@{/product/detail/{id}(id=${item.productId})}" th:text="${item.title}"></a></h2><h2 th:unless="${item.available}">失效收藏</h2><p class="product-price" th:if="${item.available}" th:text="'¥' + ${item.price}"></p><p class="field-help" th:unless="${item.available}">商品状态已变化，你可以取消这条收藏。</p><time th:datetime="${item.createdAt}" th:text="'收藏于 ' + ${#temporals.format(item.createdAt,'yyyy-MM-dd')}"></time>
+        <form th:action="@{/favorites/{id}/remove(id=${item.productId})}" method="post"><input type="hidden" name="fromList" value="true"><input type="hidden" name="page" th:value="${result.page}"><button type="submit" class="text-button">取消收藏</button></form>
+      </div>
+    </article>
+  </div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

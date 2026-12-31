@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/user/center}">← 返回个人中心</a>
+  <p><a class="text-link" th:href="@{/admin/trade/products}">前往交易处置</a></p>
+  <div class="collection-heading"><div><p class="eyebrow">REVIEW MANAGEMENT</p><h1>评价管理</h1>
+    <p class="intro">筛选评价后查看原文证据，屏蔽时需填写原因。</p></div></div>
+  <form method="get" th:action="@{/admin/trade/reviews}" class="account-form wanted-form trade-form">
+    <div class="wanted-form-row"><div class="form-field"><label for="review-visibility">显示状态</label>
+      <select id="review-visibility" name="visibility"><option value="all" th:selected="${visibility == 'all'}">全部评价</option>
+        <option value="visible" th:selected="${visibility == 'visible'}">未屏蔽</option><option value="hidden" th:selected="${visibility == 'hidden'}">已屏蔽</option></select></div>
+      <div class="form-field"><label for="review-order">订单编号（选填）</label><input id="review-order" name="orderId" type="number" min="1" step="1" th:value="${orderId}"></div></div>
+    <div class="inline-actions"><button class="button" type="submit">筛选评价</button><a class="button button-outline" th:href="@{/admin/trade/reviews}">重置筛选</a></div>
+  </form>
+  <p>符合条件：<span th:text="${result.total}"></span>条评价</p>
+  <div class="collection-empty" th:if="${#lists.isEmpty(result.items)}"><h2>没有符合条件的评价</h2>
+    <a th:if="${result.page > 1}" class="text-link" th:href="${navigation.first}">返回第一页</a></div>
+  <div class="my-wanted-list"><article class="my-wanted-card" th:each="item : ${result.items}">
+    <div class="wanted-card-top"><span class="wanted-badge" th:text="${item.hidden ? '已屏蔽' : '未屏蔽'}"></span><strong th:text="${item.score + '分'}"></strong></div>
+    <h2 th:text="${item.titleSnapshot}"></h2><p>评价编号：<span th:text="${item.reviewId}"></span>；订单编号：<span th:text="${item.orderId}"></span></p>
+    <p>卖家：<span th:text="${item.sellerNickname}"></span>；评价者：<span th:text="${item.authorNickname}"></span></p>
+    <p>提交时间：<time th:text="${#temporals.format(item.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+    <a class="button button-outline" th:href="@{/admin/trade/reviews/{id}(id=${item.reviewId})}">查看原文与处置</a>
+  </article></div>
+  <div th:replace="~{fragments/pagination :: pages(${result}, ${navigation})}"></div>
+</section></body></html>

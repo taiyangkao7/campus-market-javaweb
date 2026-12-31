@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container member-page wanted-form-page">
+  <a class="breadcrumb-link" th:href="@{/product/detail/{id}(id=${product.id})}">← 返回商品详情</a>
+  <div class="profile-card">
+    <p class="eyebrow">校园互助 · 安心交易</p><h1>举报商品</h1>
+    <p class="intro">举报对象：<strong th:text="${product.title}"></strong></p>
+    <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+    <div th:unless="${reportAvailable}" class="notice" role="status">举报功能暂未开放，请稍后再试。当前页面不会提交或保存举报。</div>
+    <form th:if="${reportAvailable}" th:action="@{/product/{id}/report(id=${product.id})}" method="post" class="account-form wanted-form">
+      <fieldset class="form-field report-category">
+        <legend>举报类别 *</legend>
+        <label class="radio-line"><input type="radio" name="category" value="DANGEROUS" required
+               th:checked="${reportForm.category == null or reportForm.category == 'DANGEROUS'}"> <span class="report-tag report-tag-danger">危险商品</span><span class="detail-hint">违禁、危险或不安全的物品</span></label>
+        <label class="radio-line"><input type="radio" name="category" value="OBSCENE"
+               th:checked="${reportForm.category == 'OBSCENE'}"> <span class="report-tag report-tag-obscene">淫秽物品</span><span class="detail-hint">色情低俗、侮辱性内容</span></label>
+        <label class="radio-line"><input type="radio" name="category" value="QUALITY"
+               th:checked="${reportForm.category == 'QUALITY'}"> <span class="report-tag report-tag-quality">伪劣物品</span><span class="detail-hint">假货、严重质量问题</span></label>
+        <p th:replace="~{fragments/forms :: fieldError('category')}"></p>
+      </fieldset>
+      <div class="form-field"><label for="report-reason">举报原因 *</label>
+        <textarea id="report-reason" name="reason" rows="6" required maxlength="300" aria-describedby="report-help" placeholder="请描述商品存在的问题，例如虚假描述、违规物品等。" th:text="${reportForm.reason}"></textarea>
+        <p id="report-help" class="detail-hint">请如实说明，最多 300 字。不要填写密码或私人联系方式。</p>
+        <p th:replace="~{fragments/forms :: fieldError('reason')}"></p>
+      </div>
+      <div class="inline-actions"><button class="button" type="submit">提交举报</button><a class="button button-outline" th:href="@{/product/detail/{id}(id=${product.id})}">取消</a></div>
+    </form>
+  </div>
+</section></body></html>

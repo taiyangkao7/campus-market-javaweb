@@ -1,0 +1,279 @@
+--- a/README.md
++++ b/README.md
+@@ -1,8 +1,10 @@
+-# 校园二手交易平台·最新完整开发交接版
++# 校园二手交易平台·组长审核问题修正版
+ 
+-版本：2026-10-27，B456 + 商品/订单楼栋 + 评价页面入口整合版。
++版本：2026-10-28。以组长审核的2026-10-27完整交接包为基线，修复卖家删除已售商品使评价消失，以及新增MySQL测试漏登记导致发布打包被拦的问题。
+ 
+-这是一套完整源码。解压后打开 campus-market 中的 pom.xml，不需要叠加此前的 B3、B456、楼栋或评价补丁。最新内容、测试范围和人工验收状态分别见 [交付说明](docs/DELIVERY_20261027.md)、[验证记录](docs/VERIFICATION_20261027.md)。[简短汇报](docs/GROUP_LEADER_REPORT_20261027.md)可以直接发给组长。
++本轮说明见[审核问题修复](docs/LEADER_REVIEW_FIX_20261028.md)和[本轮验证](docs/VERIFICATION_FIX_20261028.md)。今天另行开发的交易处置列表包暂存保留，本修正版未混入其新增业务功能。
++
++这是一套完整源码。解压后打开 campus-market 中的 pom.xml，不需要叠加此前的 B3、B456、楼栋或评价补丁。最新内容、测试范围和人工验收状态分别见 [交付说明](docs/DELIVERY_20261027.md)、[验证记录](docs/VERIFICATION_20261027.md)。[原汇报](docs/GROUP_LEADER_REPORT_20261027.md)按原文保留，对应此前已冻结的交接包；本轮修复另见上述说明。
+ 
+ ## 包含的功能
+ 
+--- a/docs/B456_PROGRESS.md
++++ b/docs/B456_PROGRESS.md
+@@ -1,3 +1,3 @@
+-# B456及楼栋、评价入口当前进度
++# B456、楼栋及评价入口当前修复进度
+ 
+-当前为2026年10月27日最新完整交接版，已整合评价页面入口；完整范围见DELIVERY_20261027.md，自动验证和人工结果见VERIFICATION_20261027.md。REPORT_BASELINE_20261027.md仅记录此前冻结包，不覆盖最新交付说明。历史阶段文档用于追溯。
++当前为2026-10-28组长审核问题修正版，基于昨晚完整交接包，修复删除商品影响评价以及发布打包测试登记。详见LEADER_REVIEW_FIX_20261028.md、VERIFICATION_FIX_20261028.md。原交接包和报告保持原样；今天交易处置列表开发包另存暂缓，尚未合并这两项修复。
+--- a/docs/LEADER_REVIEW_FIX_20261028.md
++++ b/docs/LEADER_REVIEW_FIX_20261028.md
+@@ -0,0 +1,33 @@
++# 2026年10月28日组长审核问题修复
++
++## 基线与暂存工作
++
++审核基线：campus-market_team_handoff_latest_20261027.zip，SHA256为513232cc3b487f378743cb13ffca8a7bf30c596bd0bddff60b03aa5792453487。原包和GROUP_LEADER_REPORT_20261027.md原汇报文字保持不变，本次另交修正版。
++
++今天另行开发的campus-market_trade_management_20261028.zip，SHA256为703b65824b7fe86bf10eee039f9a72cf3b187b1b6aa5cdde0d2bf8f16e117108，按用户要求暂存。它尚未合入本次修复；重新接续该分支时必须先合并两项修复并登记其新增MySQL测试，不能把该旧更新包再覆盖到本修正版。
++
++## 组长独立反馈（用户转述）
++
++订单、预约和评价已落地；两个合并阻塞项是卖家删除已售商品后其评价退出公开列表/均分，以及新增MySQL测试未登记导致构建成功但打包被拦。组长独立复核为常规309通过/106条件跳过、MySQL130通过、12条迁移升级15条通过，并跑通真实交易流程。
++
++上述为组长的独立审核结果，不记作本轮助手新执行的检查。组长明确仅审核，尚未合入本地主工程或更新测试站；三人联调仍待完成。
++
++## 修复一：删除商品不能消除差评
++
++ReviewRepository公共评价和均分共用的查询条件不再按products.deleted_at排除已完成交易。卖家仍可按原规则从本人商品中逻辑删除已售商品，公开商品详情继续不可访问；评价列表、评价总数、均分和商品详情的卖家评价概览不因此改变。旧数据中已删除商品的合法评价也自动重新纳入，无需改表或手工补数据。
++
++已屏蔽评价、非已完成订单、审核不通过商品和停用卖家的原过滤规则继续保留。管理员仍可依据原因屏蔽已删除商品对应的评价，原文、订单历史及审计保留。没有授予卖家隐藏评价的权限。
++
++原测试错误地把“删除商品排除评价”作为正确预期；本轮纠正，并新增真实HTML删除场景：同一卖家5星与1星，删除1星对应已售商品后仍有两条评价且均分3.0；管理员随后屏蔽才变为一条、均分5.0，同时保留原文证据。测试同时覆盖已软删除历史数据。
++
++## 修复二：新增MySQL测试漏登记
++
++scripts/build-evidence.ps1补登记OrderWorkflowMySqlIntegrationTest(b3.mysql)、TradeCompletionFeaturesMySqlIntegrationTest和AppointmentBuildingMigrationMySqlTest(b456.mysql)、ProductBuildingMySqlIntegrationTest(building.mysql)、ReviewEntryMySqlIntegrationTest(review.entries.mysql)。原四类登记保留。
++
++仅允许精确类名、精确JUnit“系统属性不存在”原因、整套测试条件跳过；跳过数仍单独记录，不当作通过。未知套件、手工Disabled、错误原因、部分跳过、失败/错误、空套件、缺失或过期报告、过期JAR继续拒绝。
++
++新增scripts/test-build-evidence.ps1，扫描源码的条件测试逐一核对登记并验证上述拒绝场景。使用PowerShell执行即可，不依赖Pester；人工构造报告只用于检查守卫，实际发布包另以真实构建验证。
++
++## 合并与范围
++
++不新增或改写迁移，继续15条、最高V013；不改C统计、举报处理，不发布或改写共享站。修复源码差异见docs/integration/LEADER_REVIEW_FIX_FROM_20261027.json及.diff。组长先在独立目录复核，再与自己的最新主工程合并。本包不含个人配置、业务数据库、上传图片或编译产物。
+--- a/docs/REVIEW_ENTRIES_20261027.md
++++ b/docs/REVIEW_ENTRIES_20261027.md
+@@ -6,7 +6,7 @@
+ 
+ 商品详情新增“查看卖家交易评价”入口、公开评价数量和平均分。GET /seller/{卖家编号}/reviews展示每页12条公开交易评价，可直接翻页；没有评价时显示空状态。
+ 
+-平均分与列表共同过滤已屏蔽评价、非已完成订单、已删除或审核不通过商品，以及停用卖家。卖家停用时评价页不可访问，在售商品详情不会显示其评价入口。公开商品JSON仍不返回sellerId，评价DTO不返回订单编号、评价内部编号、登录账号、密码或联系方式。
++2026-10-28审核修正：平均分与列表共同过滤已屏蔽评价、非已完成订单、审核不通过商品以及停用卖家；卖家逻辑删除已售商品不再隐藏已完成交易评价，历史已删除商品的评价也恢复纳入。卖家停用时评价页不可访问，在售商品详情不会显示其评价入口。公开商品JSON仍不返回sellerId，评价DTO不返回订单编号、评价内部编号、登录账号、密码或联系方式。
+ 
+ 管理员个人中心新增“评价管理”入口。GET /admin/trade/reviews支持全部、未屏蔽、已屏蔽及订单编号筛选，按时间与编号倒序分页，列表不直接展示评价正文。点击“查看原文与处置”进入既有证据页，填写原因并提交屏蔽；详情可以返回列表，并链接商品处置页。
+ 
+--- a/docs/VERIFICATION_FIX_20261028.md
++++ b/docs/VERIFICATION_FIX_20261028.md
+@@ -0,0 +1,23 @@
++# 2026年10月28日审核修复验证记录
++
++修复对象：昨晚完整交接版上的评价删除漏洞及打包测试登记。环境JDK25.0.2、Maven3.9.11、MySQL8.0.46、Asia/Shanghai；PowerShell脚本在执行环境PowerShell7运行，未代替用户Windows PowerShell5.1实测。
++
++| 检查 | 结果 |
++| --- | --- |
++| clean verify | 417项，310通过、107条件跳过、0失败/错误 |
++| 原生MySQL全部专项 | 131通过、0跳过、0失败/错误 |
++| 打包守卫回归 | 19项通过，含9类源代码条件测试登记和10项拒绝场景 |
++
++新增一星评价后真实卖家删除的场景，在常规和MySQL测试中分别覆盖，包含公开API、卖家页、平均分、活动商品概览、已完成历史和管理员后续屏蔽。旧的已删除商品排除预期已纠正。
++
++MySQL运行开启本版全部已登记专项，使用隔离数据库，不连接用户开发库或共享库；涵盖订单、管理、预约、楼栋、评价与升级测试。组长此前另做的12条迁移升级15条和真实交易验证按独立反馈记录，不重复计作本轮新实测。
++
++测试执行包含部分重复覆盖，不把310与131相加称为独立测试总数。107条条件跳过仅在默认构建没有显式开启专项时发生；默认MySQL条件跳过后会再实际验证打包链路。原脚本在相同真实报告上拒绝，新脚本须实际生成发布ZIP，并解压校验清单和启动应用；最终结果及日志见test-evidence/leader-review-fix-20261028。
++
++本轮未修改统计测试已有的时间依赖，按Asia/Shanghai运行通过。实际打包/启动证据属于执行环境验证，不声称用户Windows修正版已安装，也不代表主工程合并、测试网站更新、三机联调或课程最终验收。
++
++## 实际打包与启动结果
++
++已在相同默认构建报告上复现旧守卫因AppointmentBuildingMigrationMySqlTest条件跳过而拒绝；修正后运行package-release.ps1 -UseVerifiedBuild，生成真实发布ZIP。ZIP清单与嵌套源码哈希全部校验通过，解压后通过随包start-release.ps1以preview模式启动：首页、登录页、商品列表HTTP均为200。验证环境为JDK25.0.2和PowerShell7，未在用户Windows上代操作；仅生成和本地隔离启动，没有更新共享站。
++
++默认MySQL条件跳过再运行只为还原打包拦截条件，不作为额外通过测试计数。先前131项原生MySQL实测证据单独保留。打包后添加的交接说明和证据不会改变已验证的运行源码；本修正版内全部src与测试对象逐字节一致。
+--- a/scripts/build-evidence.ps1
++++ b/scripts/build-evidence.ps1
+@@ -24,6 +24,11 @@
+         'com.campus.market.ProductGalleryMySqlIntegrationTest' = 'b2.mysql'
+         'com.campus.market.TradeAccountWaitMySqlIntegrationTest' = 'b2.review.mysql'
+         'com.campus.market.CIntegrationMySqlTest' = 'c.mysql'
++        'com.campus.market.OrderWorkflowMySqlIntegrationTest' = 'b3.mysql'
++        'com.campus.market.TradeCompletionFeaturesMySqlIntegrationTest' = 'b456.mysql'
++        'com.campus.market.AppointmentBuildingMigrationMySqlTest' = 'b456.mysql'
++        'com.campus.market.ProductBuildingMySqlIntegrationTest' = 'building.mysql'
++        'com.campus.market.ReviewEntryMySqlIntegrationTest' = 'review.entries.mysql'
+     }
+     foreach ($report in $reports) {
+         [xml]$xml = Get-Content -LiteralPath $report.FullName -Raw -Encoding UTF8
+--- a/scripts/test-build-evidence.ps1
++++ b/scripts/test-build-evidence.ps1
+@@ -0,0 +1,106 @@
++param()
++$ErrorActionPreference = 'Stop'
++. (Join-Path $PSScriptRoot 'build-evidence.ps1')
++$temporary = Join-Path ([IO.Path]::GetTempPath()) ('campus-build-guard-' + [guid]::NewGuid().ToString('N'))
++$script:checks = 0
++
++# Synthetic reports exercise the guard only. A real verify/package run is required separately.
++function New-Fixture([string]$Name = 'com.campus.market.ReviewEntryMySqlIntegrationTest', [string]$Property = 'review.entries.mysql') {
++    $root = Join-Path $temporary ([guid]::NewGuid().ToString('N'))
++    foreach ($relative in @('src/main', 'src/test/java', 'target/surefire-reports')) {
++        New-Item -ItemType Directory -Path (Join-Path $root $relative) -Force | Out-Null
++    }
++    [IO.File]::WriteAllText((Join-Path $root 'pom.xml'), '<project/>')
++    [IO.File]::WriteAllText((Join-Path $root 'src/main/fixture.txt'), 'synthetic production input')
++    [IO.File]::WriteAllText((Join-Path $root 'src/test/java/PassedTest.java'), 'class PassedTest {}')
++    $simple = $Name.Split('.')[-1]
++    [IO.File]::WriteAllText((Join-Path $root ('src/test/java/' + $simple + '.java')), ('class ' + $simple + ' {}'))
++    $passed = '<testsuite name="com.campus.market.PassedTest" tests="1" failures="0" errors="0" skipped="0"><testcase name="passed"/></testsuite>'
++    [IO.File]::WriteAllText((Join-Path $root 'target/surefire-reports/TEST-passed.xml'), $passed)
++    $reason = "System property [$Property] does not exist"
++    $optional = '<testsuite name="' + $Name + '" tests="2" failures="0" errors="0" skipped="2"><testcase name="one"><skipped message="' + $reason + '"/></testcase><testcase name="two"><skipped message="' + $reason + '"/></testcase></testsuite>'
++    [IO.File]::WriteAllText((Join-Path $root 'target/surefire-reports/TEST-optional.xml'), $optional)
++    [IO.File]::WriteAllText((Join-Path $root 'target/campus-market-0.1.0-SNAPSHOT.jar'), 'synthetic JAR placeholder, not an application')
++    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File) {
++        $old = if ($file.FullName -match '[\\/]target[\\/]') { -1 } else { -5 }
++        [IO.File]::SetLastWriteTimeUtc($file.FullName, [datetime]::UtcNow.AddMinutes($old))
++    }
++    return $root
++}
++function Expect-Rejected([string]$Root, [string]$Label) {
++    $rejected = $false
++    try { Get-VerifiedBuild $Root | Out-Null } catch { $rejected = $true }
++    if (-not $rejected) { throw "Guard accepted invalid build: $Label" }
++    $script:checks++
++    Write-Host "PASS: $Label"
++}
++function Change-Report([string]$Root, [string]$File, [string]$Before, [string]$After) {
++    $path = Join-Path $Root ('target/surefire-reports/' + $File)
++    $text = [IO.File]::ReadAllText($path)
++    if (-not $text.Contains($Before)) { throw 'Invalid test fixture replacement.' }
++    [IO.File]::WriteAllText($path, $text.Replace($Before, $After))
++}
++
++try {
++    # Fail this check whenever a future conditional MySQL class is added without registration.
++    $sourceTests = Join-Path (Split-Path -Parent $PSScriptRoot) 'src/test/java'
++    $registered = 0
++    foreach ($file in Get-ChildItem -LiteralPath $sourceTests -Recurse -Filter '*Test.java' -File) {
++        $text = [IO.File]::ReadAllText($file.FullName)
++        $annotation = [regex]::Match($text, '@EnabledIfSystemProperty\(\s*named\s*=\s*"([^"]+)"')
++        if (-not $annotation.Success) { continue }
++        $package = [regex]::Match($text, 'package\s+([A-Za-z0-9_.]+)\s*;').Groups[1].Value
++        $name = $package + '.' + $file.BaseName
++        $property = $annotation.Groups[1].Value
++        $fixture = New-Fixture $name $property
++        $result = Get-VerifiedBuild $fixture
++        if ($result.tests -ne 1 -or $result.skipped -ne 2 -or $result.totalTests -ne 3 -or
++            $result.skippedSuites[0].property -cne $property) { throw 'Skipped tests must remain reported as skipped.' }
++        $registered++; $script:checks++
++        Write-Host "PASS: exact optional class/property registration: $name"
++    }
++    if ($registered -lt 1) { throw 'No conditional MySQL source suites were checked.' }
++
++    $fixture = New-Fixture 'com.campus.market.UnknownMySqlTest' 'unknown.mysql'
++    Expect-Rejected $fixture 'unregistered optional suite'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'System property [review.entries.mysql] does not exist' 'Disabled by developer'
++    Expect-Rejected $fixture 'manual Disabled skip'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'skipped="2"' 'skipped="1"'
++    Expect-Rejected $fixture 'partial optional suite skip'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'failures="0"' 'failures="1"'
++    Expect-Rejected $fixture 'failed test report'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'errors="0"' 'errors="1"'
++    Expect-Rejected $fixture 'test execution error'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-passed.xml' 'tests="1"' 'tests="0"'
++    Expect-Rejected $fixture 'empty test suite'
++
++    $fixture = New-Fixture
++    Remove-Item -LiteralPath (Join-Path $fixture 'target/surefire-reports/TEST-optional.xml')
++    Expect-Rejected $fixture 'missing source suite report'
++
++    $fixture = New-Fixture
++    [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture 'target/surefire-reports/TEST-passed.xml'), [datetime]::UtcNow.AddMinutes(-10))
++    Expect-Rejected $fixture 'stale test report'
++
++    $fixture = New-Fixture
++    [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture 'target/campus-market-0.1.0-SNAPSHOT.jar'), [datetime]::UtcNow.AddMinutes(-10))
++    Expect-Rejected $fixture 'stale production JAR'
++
++    $fixture = New-Fixture
++    Change-Report $fixture 'TEST-optional.xml' 'System property [review.entries.mysql] does not exist' 'System property [b3.mysql] does not exist'
++    Expect-Rejected $fixture 'wrong optional property reason'
++
++    Write-Host "BUILD GUARD: $script:checks checks passed ($registered registered source suites)."
++} finally {
++    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }
++}
+--- a/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
++++ b/src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java
+@@ -46,11 +46,12 @@
+                 rs.getBoolean("hidden")?null:rs.getString("content"),rs.getBoolean("hidden"),time(rs)),actor,page.size(),page.offset());
+         return PageResult.of(items,total,page);
+     }
++    // Seller-controlled product deletion must not remove completed transaction reviews or alter reputation.
+     private static final String PUBLIC_FROM="""
+         FROM reviews r JOIN orders o ON o.id=r.order_id JOIN products p ON p.id=o.product_id
+         JOIN users s ON s.id=o.seller_id JOIN users b ON b.id=r.author_id
+         WHERE o.seller_id=? AND o.status='COMPLETED' AND r.hidden=FALSE
+-        AND p.audit_status='APPROVED' AND p.deleted_at IS NULL AND s.enabled=TRUE
++        AND p.audit_status='APPROVED' AND s.enabled=TRUE
+         """;
+     public boolean sellerExists(long id) {
+         return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=TRUE",(rs,n)->rs.getLong(1),id).isEmpty();
+--- a/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
++++ b/src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java
+@@ -65,15 +65,36 @@
+             .andExpect(jsonPath("$.data.items[0].orderId").doesNotExist()).andExpect(jsonPath("$.data.items[0].reviewId").doesNotExist())
+             .andExpect(content().string(not(containsString("PRIVATE_"))));
+     }
+-    @Test void publicListAndSummaryExcludeHiddenDeletedBlockedAndUnfinishedTransactions() throws Exception {
++    @Test void publicListAndSummaryKeepDeletedProductsButExcludeHiddenBlockedAndUnfinishedTransactions() throws Exception {
+         review(5,"VISIBLE_ONLY");var hidden=review(1,"HIDDEN_ONLY");reviews.hide(ADMIN,hidden.review(),"屏蔽");
+-        var deleted=review(1,"DELETED_ONLY");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
++        var deleted=review(1,"DELETED_PRODUCT_REVIEW");jdbc.update("UPDATE products SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",deleted.product());
+         var blocked=review(1,"BLOCKED_ONLY");states.forceOffShelf(ADMIN,blocked.product(),"屏蔽商品");
+         var unfinished=review(1,"UNFINISHED_ONLY");jdbc.update("UPDATE orders SET status='REJECTED' WHERE id=?",unfinished.order());
+         mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("VISIBLE_ONLY")))
+-            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(not(containsString("DELETED_ONLY"))))
++            .andExpect(content().string(not(containsString("HIDDEN_ONLY")))).andExpect(content().string(containsString("DELETED_PRODUCT_REVIEW")))
+             .andExpect(content().string(not(containsString("BLOCKED_ONLY")))).andExpect(content().string(not(containsString("UNFINISHED_ONLY"))));
+-        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(1);assertThat(summary.averageScore()).isEqualByComparingTo("5.0");
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);assertThat(summary.averageScore()).isEqualByComparingTo("3.0");
++    }
++    @Test void sellerDeletingACompletedOneStarProductCannotRemoveItsReviewOrImproveTheirAverage() throws Exception {
++        review(5,"FIVE_STAR_REVIEW");var low=review(1,"ONE_STAR_REVIEW_MUST_REMAIN");
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isEqualByComparingTo("3.0");
++        mvc.perform(post("/product/"+low.product()+"/delete").session(session(SELLER)).with(csrf()))
++            .andExpect(status().is3xxRedirection());
++        assertThat(jdbc.queryForObject("SELECT deleted_at FROM products WHERE id=?",java.sql.Timestamp.class,low.product())).isNotNull();
++        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?",String.class,low.order())).isEqualTo("COMPLETED");
++        assertThat(jdbc.queryForObject("SELECT hidden FROM reviews WHERE id=?",Boolean.class,low.review())).isFalse();
++        mvc.perform(get("/product/detail/"+low.product())).andExpect(status().isNotFound());
++        mvc.perform(get(publicApi())).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
++            .andExpect(jsonPath("$.data.items[0].score").value(1)).andExpect(jsonPath("$.data.items[0].content").value("ONE_STAR_REVIEW_MUST_REMAIN"));
++        mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("ONE_STAR_REVIEW_MUST_REMAIN")));
++        mvc.perform(get("/product/detail/980010")).andExpect(status().isOk()).andExpect(content().string(containsString("3.0")));
++        var summary=reviews.publicOverview(SELLER.id()).orElseThrow().summary();assertThat(summary.count()).isEqualTo(2);
++        assertThat(summary.averageScore()).isEqualByComparingTo("3.0");
++        reviews.hide(ADMIN,low.review(),"管理员确认屏蔽");
++        assertThat(reviews.publicForSeller(SELLER.id(),1).total()).isEqualTo(1);
++        assertThat(reviews.publicOverview(SELLER.id()).orElseThrow().summary().averageScore()).isEqualByComparingTo("5.0");
++        assertThat(reviews.evidence(ADMIN,low.review()).content()).isEqualTo("ONE_STAR_REVIEW_MUST_REMAIN");
++        assertThat(reviews.evidence(ADMIN,low.review()).hiddenReason()).isEqualTo("管理员确认屏蔽");
+     }
+     @Test void emptyDisabledAndMissingSellersHaveExplicitResults() throws Exception {
+         mvc.perform(get(sellerPath())).andExpect(status().isOk()).andExpect(content().string(containsString("暂无公开评价")));

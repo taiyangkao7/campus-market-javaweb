@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container detail-page">
+  <link rel="stylesheet" th:href="@{/css/product-camera.css}">
+  <script defer th:src="@{/js/product-management.js}"></script>
+  <a class="breadcrumb-link" th:href="@{/product/list}">← 返回商品列表</a>
+  <article class="product-detail">
+    <div>
+      <div class="detail-image"><img id="product-detail-main-image" th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="640" height="480" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"></div>
+      <div class="product-gallery-thumbs" th:if="${#lists.size(gallery)>1}">
+        <a th:each="url,loop : ${gallery}" th:href="@{${url}}" data-gallery-image th:aria-label="'查看第' + ${loop.count} + '张照片'">
+          <img th:src="@{${url}}" th:alt="'商品照片' + ${loop.count}" width="96" height="72">
+        </a>
+      </div>
+    </div>
+    <div class="detail-copy">
+      <p class="report-banner" th:if="${reportBadge != null}" role="alert">
+        <span class="report-tag"
+              th:classappend="${reportBadge == '淫秽物品'} ? ' report-tag-obscene' : (${reportBadge == '伪劣物品'} ? ' report-tag-quality' : ' report-tag-danger')"
+              th:text="${reportBadge}">危险商品</span>
+        <span class="report-banner-text">该商品已被同学举报，管理员正在核实，请谨慎交易。</span>
+      </p>
+      <p class="eyebrow" th:text="${product.categoryName}">校园好物</p><h1 th:text="${product.title}"></h1>
+      <div class="product-price"><small>¥</small><span th:text="${product.price}"></span></div>
+      <dl class="product-facts"><div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div><div><dt>校园区域</dt><dd><span th:text="${product.areaName}"></span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></dd></div><div><dt>发布者</dt><dd th:text="${product.sellerNickname}"></dd></div><div><dt>发布时间</dt><dd><time th:datetime="${product.publishedAt}" th:text="${#temporals.format(product.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></dd></div><div><dt>收藏人数</dt><dd th:text="${product.favoriteCount}"></dd></div></dl>
+      <p class="detail-status">审核通过 · 在售</p>
+      <div th:if="${sellerReview != null}" class="seller-review-overview">
+        <p th:if="${sellerReview.summary.count > 0}">卖家公开评价：<span th:text="${sellerReview.summary.count}"></span>条，平均<span th:text="${sellerReview.summary.averageScore}"></span>分</p>
+        <p th:if="${sellerReview.summary.count == 0}">卖家暂无公开交易评价。</p>
+        <a class="text-link" th:href="@{/seller/{id}/reviews(id=${sellerReview.sellerId})}">查看卖家交易评价</a>
+      </div>
+      <div class="detail-actions"><a th:if="${currentUser == null}" class="button button-outline" th:href="@{/login(required=true)}">登录后收藏</a><form th:if="${currentUser != null and !favorited}" th:action="@{/favorites/{id}/add(id=${product.id})}" method="post"><button type="submit" class="button"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>收藏好物</button></form><form th:if="${currentUser != null and favorited}" th:action="@{/favorites/{id}/remove(id=${product.id})}" method="post"><button type="submit" class="button button-outline">已收藏 · 取消收藏</button></form><a class="text-link" th:href="@{/user/favorites}">我的收藏</a></div>
+      <div class="purchase-entry">
+        <p th:if="${purchase.ownProduct}" class="detail-hint">这是你发布的商品。</p>
+        <p th:if="${!purchase.available and !purchase.ownProduct}" class="detail-hint">购买功能暂未开放。</p>
+        <a th:if="${purchase.available and currentUser == null}" class="button" th:href="@{/login(required=true)}">登录后申请购买</a>
+        <form th:if="${purchase.available and currentUser != null and !purchase.ownProduct}" th:action="@{/product/{id}/purchase(id=${product.id})}" method="post"><button type="submit" class="button">申请购买</button></form>
+        <p class="detail-hint">请在校园公共区域核验物品后交接。</p>
+      </div>
+      <section class="message-board">
+        <h2>商品留言</h2>
+        <p class="detail-hint" th:if="${messages.isEmpty()}">还没有留言，来问一句吧。</p>
+        <ul class="message-list" th:if="${!messages.isEmpty()}">
+          <li th:each="message : ${messages}">
+            <div class="message-head"><strong th:text="${message.author()}">同学</strong>
+              <time th:text="${#dates.format(message.createdAt(), 'MM-dd HH:mm')}">10-19 10:00</time></div>
+            <p class="message-body" th:text="${message.content()}">留言</p>
+            <a class="text-link message-report" th:href="@{/message/{id}/report(id=${message.id()})}">举报这条留言</a>
+          </li>
+        </ul>
+        <form th:if="${currentUser != null}" class="inline-form message-form" th:action="@{/product/{id}/message(id=${product.id})}" method="post">
+          <label class="sr-only" for="message-content">留言内容</label>
+          <input id="message-content" type="text" name="content" maxlength="300" required placeholder="想问点什么？最多 300 字">
+          <button class="button button-small" type="submit">发布留言</button>
+        </form>
+        <p class="detail-hint" th:if="${currentUser == null}"><a th:href="@{/login(required=true)}">登录</a>后可以留言。</p>
+      </section>
+      <p class="force-off-entry"><a class="button button-danger" th:href="@{/audit/{id}(id=${product.id})}">强制下架</a><span class="force-off-note">仅管理员可用</span></p>
+      <a class="text-link" th:href="@{/product/{id}/report(id=${product.id})}" th:text="${currentUser == null ? '登录后举报商品' : '举报商品'}">举报商品</a>
+    </div>
+    <div class="detail-description"><h2>物品描述</h2><p class="plain-content" th:text="${product.description}"></p>
+      <section class="textbook-details" th:if="${product.hasTextbookFields()}"><h2>教材信息</h2><dl class="product-facts"><div th:if="${product.courseName != null}"><dt>课程</dt><dd th:text="${product.courseName}"></dd></div><div th:if="${product.major != null}"><dt>适用专业</dt><dd th:text="${product.major}"></dd></div><div th:if="${product.edition != null}"><dt>版本</dt><dd th:text="${product.edition}"></dd></div><div th:if="${product.isbn != null}"><dt>ISBN</dt><dd th:text="${product.isbn}"></dd></div></dl><p class="detail-hint">教材信息由发布者填写，选购前请自行确认适用版本。</p></section>
+    </div>
+  </article>
+</section></body></html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page collection-page trade-page" th:with="order=${detail.order},change=${detail.pendingChange}">
+  <link rel="stylesheet" th:href="@{/css/trade.css}">
+  <a class="breadcrumb-link" th:href="@{/user/orders}">← 返回我的订单</a>
+  <div class="collection-heading"><div><p class="eyebrow">ORDER DETAILS</p><h1 th:text="${order.titleSnapshot}"></h1>
+    <p>订单编号：<span th:text="${order.id}"></span> · <strong th:text="${order.status.label()}"></strong></p></div>
+    <strong class="budget" th:text="'¥' + ${order.priceSnapshot}"></strong></div>
+  <article class="my-wanted-card">
+    <p>买家：<span th:text="${order.buyerNickname}"></span> · 卖家：<span th:text="${order.sellerNickname}"></span></p>
+    <p>商品发布地点：<span th:text="${order.productAreaName}"></span><span th:if="${order.productBuilding != null}" th:text="${order.productBuilding + '栋'}"></span></p>
+    <p>申请时间：<time th:text="${#temporals.format(order.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+    <p th:if="${order.completedAt != null}">完成时间：<time th:text="${#temporals.format(order.completedAt,'yyyy-MM-dd HH:mm:ss')}"></time></p>
+    <p class="intro">标题和价格为申请购买时的交易快照。交易采用线下交接，平台不收取线上款项。</p>
+    <p th:if="${order.meetingTime != null}">当前有效预约：<span th:text="${order.meetingAreaName}"></span><span th:if="${order.meetingBuilding != null}" th:text="${order.meetingBuilding + '栋'}"></span>，
+      <time th:text="${#temporals.format(order.meetingTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+  </article>
+  <article class="my-wanted-card" th:if="${order.status.name() == 'PENDING_CONFIRMATION'}">
+    <h2>等待卖家确认</h2>
+    <p>卖家接受购买申请后，双方可预约交接区域、楼栋与时间。</p>
+    <div th:if="${order.partyRole == 'SELLER'}">
+      <form method="post" th:action="@{/order/{id}/accept(id=${order.id})}" class="trade-form"><button class="button" type="submit">接受购买申请</button></form>
+      <form method="post" th:action="@{/order/{id}/reject(id=${order.id})}" class="trade-form">
+        <label th:for="'reject-reason'">拒绝原因</label><input id="reject-reason" name="reason" maxlength="300" required placeholder="请填写原因，最多300字">
+        <button class="button button-outline" type="submit">拒绝申请</button>
+      </form>
+    </div>
+    <form th:if="${order.partyRole == 'BUYER'}" method="post" th:action="@{/order/{id}/cancel(id=${order.id})}" class="trade-form">
+      <label for="cancel-reason">取消原因</label><input id="cancel-reason" name="reason" maxlength="300" required placeholder="请填写原因，最多300字">
+      <button class="button button-outline" type="submit">取消购买申请</button>
+    </form>
+  </article>
+  <article class="my-wanted-card" th:if="${order.status.name() == 'WAITING_HANDOVER'}">
+    <h2>待线下交接</h2>
+    <p><a class="button button-outline" th:href="@{/order/{id}/contact(id=${order.id})}">查看对方联系方式</a></p>
+    <p>此阶段取消需要另一方确认。提出申请后，商品仍由本订单占用。</p>
+    <form th:if="${order.partyRole == 'BUYER'}" method="post" th:action="@{/order/{id}/complete(id=${order.id})}" class="trade-form">
+      <label class="trade-confirm"><input type="checkbox" required> 我已收到商品，确认本次交易完成</label>
+      <button class="button" type="submit">确认交易完成</button>
+    </form>
+    <form th:if="${change == null}" method="post" th:action="@{/order/{id}/changes(id=${order.id})}" class="trade-form">
+      <label for="change-reason">协商取消原因</label><input id="change-reason" name="reason" maxlength="300" required placeholder="请填写原因，最多300字">
+      <button class="button button-outline" type="submit">申请协商取消</button>
+    </form>
+    <form th:if="${change == null}" method="post" th:action="@{/order/{id}/appointment(id=${order.id})}" class="trade-form">
+      <h3>预约或调整交接</h3><p>对方同意前，原有预约保持有效。时间均按北京时间填写。</p>
+      <label for="appointment-area">交接区域</label>
+      <select id="appointment-area" name="areaId" required><option value="">请选择</option>
+        <option th:each="area : ${areas}" th:value="${area.id}" th:text="${area.name}" th:selected="${appointmentAreaId == area.id}"></option></select>
+      <label for="appointment-building">交接楼栋</label>
+      <select id="appointment-building" name="building" required><option value="">请选择楼栋</option>
+        <option th:each="building : ${#numbers.sequence(1,15)}" th:value="${building}" th:text="${building + '栋'}" th:selected="${appointmentBuilding == building}"></option></select>
+      <label for="appointment-time">交接时间</label><input id="appointment-time" type="datetime-local" name="meetingTime" step="1" required>
+      <label for="appointment-reason">预约说明</label><input id="appointment-reason" name="reason" maxlength="300" required>
+      <button class="button button-outline" type="submit">提交预约，等待对方确认</button>
+    </form>
+    <div th:if="${change != null}">
+      <h3 th:text="${change.kind == 'CANCELLATION' ? '待确认的取消申请' : '待确认的交接预约'}"></h3><p th:text="${change.reason}"></p>
+      <p th:if="${change.kind == 'APPOINTMENT'}"><span th:text="${change.proposedAreaName}"></span><span th:if="${change.proposedBuilding != null}" th:text="${change.proposedBuilding + '栋'}"></span>，
+        <time th:text="${#temporals.format(change.proposedTime,'yyyy-MM-dd HH:mm:ss')}"></time>（北京时间）</p>
+      <p th:if="${change.requestedByMe}">你已提出申请，正在等待另一方确认。</p>
+      <div class="inline-actions" th:if="${!change.requestedByMe}">
+        <form method="post" th:action="@{/order-changes/{id}/accept(id=${change.requestId})}" class="trade-form"><button class="button button-outline" type="submit" th:text="${change.kind == 'CANCELLATION' ? '同意取消' : '同意预约'}"></button></form>
+        <form method="post" th:action="@{/order-changes/{id}/reject(id=${change.requestId})}" class="trade-form"><button class="button button-outline" type="submit" th:text="${change.kind == 'CANCELLATION' ? '继续交易，拒绝取消' : '拒绝本次预约'}"></button></form>
+      </div>
+    </div>
+  </article>
+  <article class="my-wanted-card" th:if="${order.status.name() == 'COMPLETED'}"><h2>交易评价</h2>
+    <form th:if="${order.partyRole == 'BUYER' and review == null}" method="post" th:action="@{/order/{id}/review(id=${order.id})}" class="trade-form">
+      <label for="review-score">评分</label><select id="review-score" name="score" required>
+        <option value="">请选择</option><option value="5">5分</option><option value="4">4分</option><option value="3">3分</option><option value="2">2分</option><option value="1">1分</option></select>
+      <label for="review-content">评价内容</label><textarea id="review-content" name="content" maxlength="300" required></textarea>
+      <p>每笔订单只能提交一次评价，请如实填写，勿写入联系方式。</p><button class="button" type="submit">提交评价</button>
+    </form>
+    <div th:if="${review != null}"><p th:text="'评分：' + ${review.score} + '分'"></p>
+      <p th:if="${!review.hidden}" th:text="${review.content}"></p><p th:if="${review.hidden}">该评价已被管理员屏蔽。</p></div>
+    <p th:if="${order.partyRole == 'SELLER' and review == null}">等待买家评价。</p>
+  </article>
+  <article class="my-wanted-card"><h2>订单记录</h2>
+    <ol class="trade-timeline"><li th:each="log : ${detail.logs}"><strong th:text="${log.actionLabel}"></strong>
+      <time th:text="${#temporals.format(log.createdAt,'yyyy-MM-dd HH:mm:ss')}"></time>
+      <p th:if="${log.reason != null}" th:text="${log.reason}"></p>
+    </li></ol>
+  </article>
+</section></body></html>

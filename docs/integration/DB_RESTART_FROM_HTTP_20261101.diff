@@ -1,0 +1,842 @@
+--- before/src/test/java/com/campus/market/PrivateMySqlInstance.java
++++ after/src/test/java/com/campus/market/PrivateMySqlInstance.java
+@@ -0,0 +1,123 @@
++package com.campus.market;
++
++import java.io.IOException;
++import java.net.*;
++import java.nio.file.*;
++import java.sql.*;
++import java.time.Duration;
++import java.util.*;
++import java.util.concurrent.TimeUnit;
++import static org.assertj.core.api.Assertions.*;
++
++/** Only controls the child it starts, using a newly created temporary data directory. */
++final class PrivateMySqlInstance implements AutoCloseable {
++    private final Path bin,runRoot,data,pidFile;
++    private final int port;
++    private Process server;
++    private final List<Long> processIds=new ArrayList<>();
++    private int restarts;
++    private final boolean windows=System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
++
++    PrivateMySqlInstance(Path binaryDirectory,Path reports) throws IOException {
++        bin=binaryDirectory.toRealPath();
++        Path executable=executable();
++        if(!Files.isRegularFile(executable) || !Files.isExecutable(executable))
++            throw new IllegalArgumentException("未找到可执行的mysqld，请指定独立测试所用MySQL程序目录。");
++        Files.createDirectories(reports);
++        runRoot=Files.createTempDirectory(reports.toAbsolutePath(),"mysql-logs-").toRealPath();
++        // Database files belong outside source/build folders that IDEs or synchronization may rewrite.
++        data=Files.createTempDirectory("campus-mysql-验收 sample-").toRealPath();pidFile=data.resolve("server.pid");
++        try(var listener=new java.net.ServerSocket(0,0,InetAddress.getByName("127.0.0.1"))) {port=listener.getLocalPort();}
++    }
++    private Path executable() {return bin.resolve(windows?"mysqld.exe":"mysqld");}
++    private List<String> arguments() {
++        var arguments=new ArrayList<String>();arguments.add(executable().toString());arguments.add("--no-defaults");
++        arguments.add("--basedir="+bin.getParent());arguments.add("--datadir="+data);
++        if(!windows && "root".equals(System.getProperty("user.name"))) arguments.add("--user=root");
++        return arguments;
++    }
++    void initializeAndStart() throws Exception {
++        try(var files=Files.list(data)) {assertThat(files.toList()).isEmpty();}
++        var arguments=arguments();arguments.add("--initialize-insecure");
++        if(!windows) arguments.add("--innodb-use-native-aio=0");
++        Process initialize=new ProcessBuilder(arguments).redirectErrorStream(true)
++            .redirectOutput(runRoot.resolve("initialize.log").toFile()).start();
++        if(!initialize.waitFor(45,TimeUnit.SECONDS)) {
++            initialize.destroyForcibly();initialize.waitFor(10,TimeUnit.SECONDS);
++            throw new IllegalStateException("独立MySQL初始化超时，查看本轮initialize.log。");
++        }
++        assertThat(initialize.exitValue()).as("private MySQL initialization").isZero();
++        start();
++        try(var connection=connection();var statement=connection.createStatement()) {
++            statement.execute("CREATE DATABASE "+TradeHttpDatabaseGuard.SCHEMA+" CHARACTER SET utf8mb4");
++        }
++    }
++    private void start() throws Exception {
++        if(server!=null) throw new IllegalStateException("Owned MySQL process already exists");
++        var arguments=arguments();arguments.addAll(List.of("--bind-address=127.0.0.1","--port="+port,"--mysqlx=0",
++            "--pid-file="+pidFile,"--skip-log-bin","--innodb-buffer-pool-size=64M","--console"));
++        if(!windows) arguments.addAll(List.of("--innodb-use-native-aio=0","--socket="));
++        server=new ProcessBuilder(arguments).redirectErrorStream(true)
++            .redirectOutput(ProcessBuilder.Redirect.appendTo(runRoot.resolve("server.log").toFile())).start();
++        long deadline=System.nanoTime()+Duration.ofSeconds(20).toNanos();
++        while(System.nanoTime()<deadline) {
++            if(!server.isAlive()) throw new IllegalStateException("独立MySQL启动失败，查看本轮server.log。");
++            try {
++                verifyOwnership();
++                assertThat(processIds).doesNotContain(server.pid());processIds.add(server.pid());
++                return;
++            } catch(SQLException|IOException failure) {Thread.sleep(100);}
++        }
++        throw new IllegalStateException("独立MySQL未在规定时间内就绪。");
++    }
++    Connection connection() throws SQLException {
++        return DriverManager.getConnection("jdbc:mysql://127.0.0.1:"+port+"/?connectTimeout=1000&socketTimeout=2000","root","");
++    }
++    private void verifyOwnership() throws SQLException,IOException {
++        if(server==null || !server.isAlive()) throw new IllegalStateException("Owned process is not running");
++        try(var connection=connection();var statement=connection.createStatement();var row=statement.executeQuery("SELECT @@datadir,@@pid_file,VERSION(),@@innodb_redo_log_capacity")) {
++            assertThat(row.next()).isTrue();
++            assertThat(Path.of(row.getString(1)).toRealPath()).as("owned data directory").isEqualTo(data);
++            assertThat(Path.of(row.getString(2)).toAbsolutePath().normalize()).as("owned PID path").isEqualTo(pidFile);
++            assertThat(row.getString(3)).startsWith("8.0.");
++            assertThat(row.getLong(4)).as("same default redo capacity at initialization and every start").isEqualTo(104857600L);
++            assertThat(Long.parseLong(Files.readString(pidFile).trim())).as("owned PID identity").isEqualTo(server.pid());
++        }
++    }
++    void restart() throws Exception {
++        stop();start();restarts++;
++    }
++    private void stop() throws Exception {
++        if(server==null) return;
++        if(server.isAlive()) {
++            verifyOwnership(); // Never issue SHUTDOWN against an unverified listener.
++            try(var connection=connection();var statement=connection.createStatement()) {statement.execute("SHUTDOWN");}
++            catch(SQLException expectedDisconnect) {
++                // A successful shutdown may close the socket before its response is read.
++                if(expectedDisconnect.getSQLState()==null || !expectedDisconnect.getSQLState().startsWith("08")) throw expectedDisconnect;
++            }
++            if(!server.waitFor(20,TimeUnit.SECONDS)) throw new IllegalStateException("独立MySQL未正常停止。");
++        }
++        assertThat(server.exitValue()).as("graceful private MySQL shutdown").isZero();server=null;
++    }
++    int port() {return port;}
++    int restarts() {return restarts;}
++    List<Long> processIds() {return List.copyOf(processIds);}
++    boolean stopped() {return server==null || !server.isAlive();}
++    boolean dataRemoved() {return Files.notExists(data);}
++    @Override public void close() throws Exception {
++        try {stop();}
++        finally {
++            if(server!=null && server.isAlive()) {
++                // Cleanup may terminate only this exact owned Process object, never a PID/name search.
++                server.destroyForcibly();server.waitFor(10,TimeUnit.SECONDS);
++            }
++            if(server==null || !server.isAlive()) {
++                List<Path> paths;
++                try(var files=Files.walk(data)) {paths=files.sorted(Comparator.reverseOrder()).toList();}
++                for(Path file:paths) Files.delete(file);
++                assertThat(Files.notExists(data)).as("owned temporary data directory removed").isTrue();
++            }
++        }
++    }
++}
+--- before/src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java
++++ after/src/test/java/com/campus/market/TradeDatabaseRestartMySqlTest.java
+@@ -0,0 +1,50 @@
++package com.campus.market;
++
++import java.nio.file.*;
++import java.util.List;
++import java.util.Map;
++import org.junit.jupiter.api.*;
++import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
++import org.springframework.boot.SpringApplication;
++import org.springframework.core.env.MapPropertySource;
++import static org.assertj.core.api.Assertions.*;
++
++/** Same real HTTP workflow, now with an owned MySQL process stopped and restarted twice. */
++@EnabledIfSystemProperty(named="b.db.restart.mysql",matches="true")
++class TradeDatabaseRestartMySqlTest extends TradeHttpAcceptance {
++    PrivateMySqlInstance database;
++    @BeforeEach void startOwnedDatabase() throws Exception {
++        if(!"root".equals(username) || !password.isEmpty())
++            throw new IllegalStateException("请通过verify-trade-db-restart.ps1执行，工具会临时设置独立实例凭据。");
++        String binaries=System.getenv("B_RESTART_MYSQL_BIN");
++        assertThat(binaries).as("B_RESTART_MYSQL_BIN is required").isNotBlank();
++        database=new PrivateMySqlInstance(Path.of(binaries),reportDirectory());database.initializeAndStart();
++    }
++    @Override String databaseUrl() {
++        String url="jdbc:mysql://127.0.0.1:"+database.port()+"/"+TradeHttpDatabaseGuard.SCHEMA+"?connectionTimeZone=Asia/Shanghai";
++        TradeHttpDatabaseGuard.validate(url,url);return url;
++    }
++    @Override void restart() throws Exception {
++        app.close();app=null;database.restart();open();
++    }
++    @Override void configureApplication(SpringApplication application) {
++        // Windows PowerShell 5.1 removes empty environment values; supply only this private instance's blank bootstrap password in memory.
++        application.addInitializers(context->context.getEnvironment().getPropertySources().addFirst(
++            new MapPropertySource("owned-mysql-bootstrap",Map.of("DB_USERNAME","root","DB_PASSWORD",""))));
++    }
++    @Override Path reportDirectory() {return Path.of("target","trade-db-restart");}
++    @Override int databaseRestarts() {return database==null?0:database.restarts();}
++    @Override List<Long> databaseProcessIds() {return database==null?List.of():database.processIds();}
++    @AfterEach void stopOwnedDatabase() throws Exception {
++        if(database!=null) {
++            database.close();
++            assertThat(database.stopped()).isTrue();assertThat(database.dataRemoved()).isTrue();
++            Path report=reportDirectory().resolve("result.json");
++            if(Files.exists(report)) {
++                var result=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(report.toFile());
++                result.put("databaseStopped",true);result.put("dataDirectoryRemoved",true);
++                json.writerWithDefaultPrettyPrinter().writeValue(report.toFile(),result);
++            }
++        }
++    }
++}
+--- before/src/test/java/com/campus/market/TradeHttpAcceptance.java
++++ after/src/test/java/com/campus/market/TradeHttpAcceptance.java
+@@ -0,0 +1,309 @@
++package com.campus.market;
++
++import java.net.*;
++import java.net.http.*;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.*;
++import java.time.*;
++import java.util.*;
++import java.util.concurrent.TimeUnit;
++import java.util.regex.Pattern;
++import com.fasterxml.jackson.databind.*;
++import org.junit.jupiter.api.*;
++import org.springframework.boot.SpringApplication;
++import org.springframework.boot.web.context.WebServerApplicationContext;
++import org.springframework.context.ConfigurableApplicationContext;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.jdbc.datasource.DriverManagerDataSource;
++import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
++import static org.assertj.core.api.Assertions.*;
++
++/** Actual HTTP writes and two application restarts against one isolated persistent MySQL schema. */
++abstract class TradeHttpAcceptance {
++    static final long SELLER=990001,BUYER=990002,OTHER=990003,ADMIN=990004,AREA=990099;
++    static final Pattern TOKEN=Pattern.compile("<meta name=\"csrf-token\" content=\"([^\"]+)\"");
++    static final String NEGATIVE="HTTP_NEGATIVE_REVIEW_EVIDENCE";
++    final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
++    final List<Map<String,String>> stages=new ArrayList<>();
++    final List<HttpClient> clients=new ArrayList<>();
++    final String username=System.getenv().getOrDefault("DB_USERNAME","campus_app");
++    final String password=System.getenv().getOrDefault("DB_PASSWORD","");
++    final String loginPassword=UUID.randomUUID().toString();
++    ConfigurableApplicationContext app;JdbcTemplate jdbc;int port,starts;boolean ownsFixture,cleanupCompleted;
++    String mysqlVersion;
++    long product,order,review,blockedProduct,blockedOrder,voidedChange;
++    String meetingTime,completedTime,soldTime;
++    long logCount;
++    record Actor(HttpClient client,String token) {}
++    @FunctionalInterface interface Checked {void run() throws Exception;}
++
++    @Test @Timeout(value=3,unit=TimeUnit.MINUTES)
++    void runsPublicationTradeModerationAndPersistenceOverRealHttp() throws Exception {
++        boolean success=false;
++        Throwable primaryFailure=null;
++        try {
++            open();
++            stage("01-empty-mysql-and-migrations",()->{
++                assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo(TradeHttpDatabaseGuard.SCHEMA);
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(15);
++                for(String table:List.of("users","products","orders","reviews"))
++                    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Long.class)).as(table).isZero();
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM meeting_areas WHERE id=?",Long.class,AREA)).isZero();
++                ownsFixture=true;seedActors();
++            });
++            Actor seller=login("seller"),buyer=login("buyer"),other=login("other"),admin=login("admin");
++            stage("02-four-real-login-sessions",()->{
++                assertThat(data(get(seller,"/api/session",200)).path("id").asLong()).isEqualTo(SELLER);
++                assertThat(data(get(buyer,"/api/session",200)).path("id").asLong()).isEqualTo(BUYER);
++                assertThat(data(get(admin,"/api/session",200)).path("role").asText()).isEqualTo("ADMIN");
++            });
++            stage("03-publish-rejects-invalid-building",()->{
++                postForm(seller,"/product/create",productForm("INVALID_BUILDING",16),400);
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products",Long.class)).isZero();
++            });
++            stage("04-publish-html-building-15",()->{
++                postForm(seller,"/product/create",productForm("HTTP交接验收教材",15),302);
++                product=jdbc.queryForObject("SELECT id FROM products WHERE seller_id=? AND title=?",Long.class,SELLER,"HTTP交接验收教材");
++                assertThat(jdbc.queryForObject("SELECT building_number FROM products WHERE id=?",Integer.class,product)).isEqualTo(15);
++                get(other,"/product/detail/"+product,404);
++            });
++            stage("05-admin-audit-and-public-projection",()->{
++                postForm(admin,"/audit/"+product+"/approve",Map.of("note","独立HTTP验收"),302);
++                var visible=data(get(other,"/api/public/products/"+product,200));
++                assertThat(visible.path("building").asInt()).isEqualTo(15);
++                assertThat(visible.has("sellerId")).isFalse();assertThat(visible.has("contact")).isFalse();
++                assertThat(get(other,"/product/detail/"+product,200).body()).contains("15栋");
++                get(other,"/admin/trade/products",403);
++            });
++            stage("06-missing-csrf-cannot-purchase",()->{
++                send(buyer,"POST","/product/"+product+"/purchase","application/x-www-form-urlencoded","",null,403);
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM orders",Long.class)).isZero();
++            });
++            stage("07-real-html-purchase-and-ownership",()->{
++                postForm(buyer,"/product/"+product+"/purchase",Map.of(),302);
++                order=jdbc.queryForObject("SELECT id FROM orders WHERE product_id=?",Long.class,product);
++                assertThat(orderData(buyer).path("status").asText()).isEqualTo("PENDING_CONFIRMATION");
++                get(other,"/api/orders/"+order,403);
++                get(other,"/order/"+order,403);
++            });
++            stage("08-seller-accepts-and-contact-is-private",()->{
++                postForm(seller,"/order/"+order+"/accept",Map.of(),302);
++                var response=get(buyer,"/api/orders/"+order+"/contact",200);
++                assertThat(data(response).path("contact").asText()).isEqualTo("HTTP_SELLER_PRIVATE_CONTACT");
++                assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
++                get(other,"/api/orders/"+order+"/contact",403);
++                assertThat(get(buyer,"/order/"+order,200).body()).contains("appointment-building","15栋");
++            });
++            stage("09-appointment-proposal-not-yet-effective",()->{
++                String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(3).withNano(0).toString();
++                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",15,"meetingTime",future,"reason","约在15栋"),302);
++                var detail=data(get(buyer,"/api/orders/"+order,200));
++                assertThat(detail.path("order").path("meetingTime").isNull()).isTrue();
++                assertThat(detail.path("pendingChange").path("proposedBuilding").asInt()).isEqualTo(15);
++                long change=detail.path("pendingChange").path("requestId").asLong();
++                postJson(seller,"/api/order-changes/"+change+"/accept",Map.of(),403);
++            });
++            stage("10-other-party-accepts-appointment",()->{
++                long change=data(get(buyer,"/api/orders/"+order,200)).path("pendingChange").path("requestId").asLong();
++                postForm(buyer,"/order-changes/"+change+"/accept",Map.of(),302);
++                var saved=orderData(buyer);assertThat(saved.path("meetingBuilding").asInt()).isEqualTo(15);
++                meetingTime=saved.path("meetingTime").asText();assertThat(meetingTime).isNotBlank();
++            });
++            stage("11-rejected-change-preserves-valid-appointment",()->{
++                String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(4).withNano(0).toString();
++                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",1,"meetingTime",future,"reason","改到1栋"),302);
++                var proposed=data(get(buyer,"/api/orders/"+order,200));
++                assertThat(proposed.path("order").path("meetingBuilding").asInt()).isEqualTo(15);
++                postForm(buyer,"/order-changes/"+proposed.path("pendingChange").path("requestId").asLong()+"/reject",Map.of(),302);
++                assertThat(orderData(buyer).path("meetingTime").asText()).isEqualTo(meetingTime);
++                assertThat(orderData(buyer).path("meetingBuilding").asInt()).isEqualTo(15);
++                logCount=jdbc.queryForObject("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",Long.class,order);
++            });
++            stage("12-first-restart-invalidates-old-session",()->{
++                restart();get(buyer,"/api/user/orders",401);
++            });
++            Actor seller2=login("seller"),buyer2=login("buyer"),admin2=login("admin"),other2=login("other");
++            stage("13-appointment-and-history-persist",()->{
++                var persisted=orderData(buyer2);
++                assertThat(persisted.path("status").asText()).isEqualTo("WAITING_HANDOVER");
++                assertThat(persisted.path("meetingBuilding").asInt()).isEqualTo(15);
++                assertThat(persisted.path("meetingTime").asText()).isEqualTo(meetingTime);
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",Long.class,order)).isEqualTo(logCount);
++            });
++            stage("14-complete-writes-sold-timestamp-and-closes-contact",()->{
++                postForm(buyer2,"/order/"+order+"/complete",Map.of(),302);
++                assertThat(orderData(buyer2).path("status").asText()).isEqualTo("COMPLETED");
++                completedTime=orderData(buyer2).path("completedAt").asText();
++                assertThat(jdbc.queryForObject("SELECT trade_status FROM products WHERE id=?",String.class,product)).isEqualTo("SOLD");
++                soldTime=jdbc.queryForObject("SELECT CAST(sold_at AS CHAR) FROM products WHERE id=?",String.class,product);assertThat(soldTime).isNotBlank();
++                get(buyer2,"/api/orders/"+order+"/contact",403);
++                assertThat(get(buyer2,"/order/"+order,200).body()).doesNotContain("id=\"appointment-building\"");
++            });
++            stage("15-one-buyer-review-and-sent-received-pages",()->{
++                postForm(buyer2,"/order/"+order+"/review",Map.of("score",1,"content",NEGATIVE),302);
++                review=jdbc.queryForObject("SELECT id FROM reviews WHERE order_id=?",Long.class,order);
++                postJson(buyer2,"/api/orders/"+order+"/review",Map.of("score",5,"content","重复"),409);
++                assertThat(data(get(buyer2,"/api/user/reviews",200)).path("total").asLong()).isEqualTo(1);
++                assertThat(data(get(seller2,"/api/user/reviews/received",200)).path("items").get(0).path("content").asText()).isEqualTo(NEGATIVE);
++                assertThat(get(seller2,"/user/reviews/received",200).body()).contains(NEGATIVE);
++                assertThat(data(get(other2,"/api/user/reviews/received",200)).path("total").asLong()).isZero();
++            });
++            stage("16-seller-deletion-cannot-remove-negative-review",()->{
++                postForm(seller2,"/product/"+product+"/delete",Map.of(),302);
++                get(other2,"/product/detail/"+product,404);
++                assertThat(data(get(other2,"/api/public/sellers/"+SELLER+"/reviews",200)).path("total").asLong()).isEqualTo(1);
++                assertThat(get(other2,"/seller/"+SELLER+"/reviews",200).body()).contains(NEGATIVE,"1.0");
++                postJson(seller2,"/api/admin/reviews/"+review+"/hide",Map.of("reason","卖家自行隐藏"),403);
++            });
++            stage("17-admin-hides-review-and-retains-evidence",()->{
++                postForm(admin2,"/admin/trade/reviews/"+review+"/hide",Map.of("reason","HTTP独立验收屏蔽"),302);
++                assertThat(data(get(other2,"/api/public/sellers/"+SELLER+"/reviews",200)).path("total").asLong()).isZero();
++                var received=get(seller2,"/api/user/reviews/received",200);
++                assertThat(received.body()).doesNotContain(NEGATIVE,"HTTP独立验收屏蔽");
++                var row=data(received).path("items").get(0);assertThat(row.path("hidden").asBoolean()).isTrue();assertThat(row.path("content").isNull()).isTrue();
++                assertThat(data(get(admin2,"/api/admin/reviews/"+review,200)).path("content").asText()).isEqualTo(NEGATIVE);
++            });
++            stage("18-second-product-and-pending-cancellation",()->{
++                var created=data(postJson(seller2,"/api/products/create",productForm("HTTP关单验收商品",1),200));blockedProduct=created.path("productId").asLong();assertThat(blockedProduct).isPositive();
++                postForm(admin2,"/audit/"+blockedProduct+"/approve",Map.of("note","验收"),302);
++                blockedOrder=data(postJson(buyer2,"/api/orders/create",Map.of("productId",blockedProduct),200)).path("orderId").asLong();
++                postForm(seller2,"/order/"+blockedOrder+"/accept",Map.of(),302);
++                postForm(buyer2,"/order/"+blockedOrder+"/changes",Map.of("reason","待对方确认取消"),302);
++                voidedChange=data(get(buyer2,"/api/orders/"+blockedOrder,200)).path("pendingChange").path("requestId").asLong();
++                assertThat(voidedChange).isPositive();
++            });
++            stage("19-admin-list-and-force-close-are-real",()->{
++                String listing=get(admin2,"/admin/trade/products?productId="+blockedProduct,200).body();assertThat(listing).contains("HTTP关单验收商品");
++                postJson(admin2,"/api/admin/products/"+blockedProduct+"/force-off-shelf",Map.of("reason","HTTP独立验收关单"),200);
++                assertThat(data(get(buyer2,"/api/orders/"+blockedOrder,200)).path("order").path("status").asText()).isEqualTo("ADMIN_CLOSED");
++                assertThat(jdbc.queryForObject("SELECT status FROM order_change_requests WHERE id=?",String.class,voidedChange)).isEqualTo("VOIDED");
++                get(buyer2,"/api/orders/"+blockedOrder+"/contact",403);
++                postJson(buyer2,"/api/orders/"+blockedOrder+"/complete",Map.of(),409);
++                postJson(seller2,"/api/order-changes/"+voidedChange+"/accept",Map.of(),409);
++            });
++            stage("20-second-restart-terminal-history-persists",()->{
++                restart();
++                Actor buyer3=login("buyer"),seller3=login("seller"),admin3=login("admin");
++                assertThat(orderData(buyer3).path("completedAt").asText()).isEqualTo(completedTime);
++                assertThat(jdbc.queryForObject("SELECT CAST(sold_at AS CHAR) FROM products WHERE id=?",String.class,product)).isEqualTo(soldTime);
++                assertThat(orderData(buyer3).path("status").asText()).isEqualTo("COMPLETED");
++                assertThat(jdbc.queryForObject("SELECT deleted_at IS NOT NULL FROM products WHERE id=?",Boolean.class,product)).isTrue();
++                assertThat(data(get(seller3,"/api/user/reviews/received",200)).path("items").get(0).path("hidden").asBoolean()).isTrue();
++                assertThat(data(get(admin3,"/api/admin/reviews/"+review,200)).path("content").asText()).isEqualTo(NEGATIVE);
++                assertThat(data(get(buyer3,"/api/orders/"+blockedOrder,200)).path("order").path("status").asText()).isEqualTo("ADMIN_CLOSED");
++                assertThat(jdbc.queryForObject("SELECT audit_status FROM products WHERE id=?",String.class,blockedProduct)).isEqualTo("BLOCKED");
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs",Long.class)).isEqualTo(2);
++                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(15);
++            });
++            success=true;
++        } catch(Exception|AssertionError failure) {
++            primaryFailure=failure;throw failure;
++        } finally {
++            try {if(ownsFixture) {cleanup();cleanupCompleted=true;}}
++            catch(Exception|AssertionError failure) {
++                success=false;
++                if(primaryFailure!=null) primaryFailure.addSuppressed(failure);else throw failure;
++            }
++            finally {
++                for(var client:clients) client.close();
++                if(app!=null) app.close();
++                var directory=reportDirectory();Files.createDirectories(directory);
++                var report=new LinkedHashMap<String,Object>();report.put("checkedAt",OffsetDateTime.now(ZoneOffset.ofHours(8)).toString());
++                report.put("result",success?"PASS":"FAIL");report.put("java",System.getProperty("java.version"));
++                report.put("os",System.getProperty("os.name"));report.put("database",TradeHttpDatabaseGuard.SCHEMA);
++                report.put("mysqlVersion",mysqlVersion);report.put("fixtureCleanup",ownsFixture?cleanupCompleted:null);
++                report.put("databaseRestarts",databaseRestarts());report.put("databaseProcessIds",databaseProcessIds());
++                report.put("applicationStarts",starts);report.put("applicationRestarts",Math.max(0,starts-1));
++                report.put("stages",stages);report.put("scope","Real local HTTP, MySQL, two application restarts; SQL only for fixture setup, assertions and cleanup");
++                report.put("pending",List.of("Windows/manual browser rendering","real phone camera","three independent member machines","shared deployment and signoff"));
++                json.writerWithDefaultPrettyPrinter().writeValue(directory.resolve("result.json").toFile(),report);
++            }
++        }
++    }
++
++    void stage(String name,Checked check) throws Exception {
++        try {check.run();stages.add(Map.of("stage",name,"result","PASS"));System.out.println("HTTP_STAGE_PASS "+name);}
++        catch(Exception|AssertionError failure) {stages.add(Map.of("stage",name,"result","FAIL"));throw failure;}
++    }
++    String databaseUrl() {
++        int databasePort=Integer.parseInt(System.getenv().getOrDefault("B_HTTP_DB_PORT","3306"));
++        String url="jdbc:mysql://127.0.0.1:"+databasePort+"/"+TradeHttpDatabaseGuard.SCHEMA+"?connectionTimeZone=Asia/Shanghai";
++        TradeHttpDatabaseGuard.validate(url,url);return url;
++    }
++    void open() {
++        var application=new SpringApplication(CampusMarketApplication.class);application.addInitializers(new TradeHttpDatabaseGuard());
++        configureApplication(application);
++        app=application.run("--spring.profiles.active=mysql","--server.address=127.0.0.1","--server.port=0",
++            "--spring.datasource.url="+databaseUrl(),"--spring.flyway.url="+databaseUrl(),"--spring.sql.init.mode=never",
++            "--spring.flyway.enabled=true","--market.preview-seed=false","--market.product-images.cleanup-enabled=false",
++            "--server.servlet.session.cookie.secure=false","--spring.main.banner-mode=off");
++        port=((WebServerApplicationContext)app).getWebServer().getPort();jdbc=app.getBean(JdbcTemplate.class);starts++;
++        mysqlVersion=jdbc.queryForObject("SELECT VERSION()",String.class);
++    }
++    void restart() throws Exception {app.close();app=null;open();}
++    void configureApplication(SpringApplication application) {}
++    Path reportDirectory() {return Path.of("target","trade-http-acceptance");}
++    int databaseRestarts() {return 0;}
++    List<Long> databaseProcessIds() {return List.of();}
++    void seedActors() {
++        String hash=new BCryptPasswordEncoder().encode(loginPassword);
++        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(?, 'HTTP独立验收区域')",AREA);
++        String[] actors={"seller","buyer","other","admin"};
++        for(int i=0;i<actors.length;i++) jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(?,?,?,?,?,?)",
++            SELLER+i,"http_"+actors[i],hash,"HTTP验收"+actors[i],i==3?"ADMIN":"USER",i==0?"HTTP_SELLER_PRIVATE_CONTACT":"HTTP_BUYER_PRIVATE_CONTACT");
++    }
++    Map<String,Object> productForm(String title,int building) {
++        return Map.of("title",title,"categoryId",1,"areaId",AREA,"building",building,"price","42.50","conditionText","九成新","description","独立HTTP全链路验收，不是业务样本");
++    }
++    Actor login(String account) throws Exception {
++        var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL))
++            .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();clients.add(client);
++        Actor anonymous=new Actor(client,null);String token=token(get(anonymous,"/login",200).body());
++        postForm(new Actor(client,token),"/auth/login",Map.of("account","http_"+account,"password",loginPassword),302);
++        return new Actor(client,token(get(anonymous,"/user/center",200).body()));
++    }
++    String token(String html) {var match=TOKEN.matcher(html);assertThat(match.find()).as("real HTML CSRF token").isTrue();return match.group(1);}
++    HttpResponse<String> get(Actor actor,String route,int expected) throws Exception {return send(actor,"GET",route,null,null,null,expected);}
++    HttpResponse<String> postForm(Actor actor,String route,Map<String,?> fields,int expected) throws Exception {
++        var parameters=new LinkedHashMap<String,Object>(fields);parameters.put("_csrf",actor.token());
++        String body=parameters.entrySet().stream().map(e->encode(e.getKey())+"="+encode(String.valueOf(e.getValue()))).collect(java.util.stream.Collectors.joining("&"));
++        return send(actor,"POST",route,"application/x-www-form-urlencoded",body,null,expected);
++    }
++    HttpResponse<String> postJson(Actor actor,String route,Map<String,?> fields,int expected) throws Exception {
++        return send(actor,"POST",route,"application/json",json.writeValueAsString(fields),actor.token(),expected);
++    }
++    HttpResponse<String> send(Actor actor,String method,String route,String type,String body,String csrf,int expected) throws Exception {
++        var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+route)).timeout(Duration.ofSeconds(10));
++        if(type!=null) request.header("Content-Type",type);if(csrf!=null) request.header("X-CSRF-TOKEN",csrf);
++        if(method.equals("GET")) request.GET();else request.POST(HttpRequest.BodyPublishers.ofString(body));
++        var response=actor.client().send(request.build(),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
++        assertThat(response.statusCode()).as("%s %s",method,route).isEqualTo(expected);
++        if(expected==302) {
++            var destination=URI.create("http://127.0.0.1:"+port).resolve(response.headers().firstValue("Location").orElseThrow());
++            assertThat(destination.getHost()).isEqualTo("127.0.0.1");assertThat(destination.getPort()).isEqualTo(port);
++            assertThat(destination.getPath()).doesNotStartWith("/login");
++        }
++        return response;
++    }
++    JsonNode data(HttpResponse<String> response) throws Exception {
++        var root=json.readTree(response.body());assertThat(root.path("code").asInt(-1)).isZero();return root.path("data");
++    }
++    JsonNode orderData(Actor actor) throws Exception {return data(get(actor,"/api/orders/"+order,200)).path("order");}
++    String encode(String value) {return URLEncoder.encode(value,StandardCharsets.UTF_8);}
++    void cleanup() {
++        // Only fixture-owned identities; no schema DROP, TRUNCATE, or cleanup against a member database.
++        var cleanup=new JdbcTemplate(new DriverManagerDataSource(databaseUrl(),username,password));
++        cleanup.update("DELETE FROM trade_moderation_logs WHERE actor_id=?",ADMIN);
++        cleanup.update("DELETE FROM reviews WHERE author_id=?",BUYER);
++        cleanup.update("DELETE c FROM order_change_requests c JOIN orders o ON o.id=c.order_id WHERE o.seller_id=?",SELLER);
++        cleanup.update("DELETE l FROM order_action_logs l JOIN orders o ON o.id=l.order_id WHERE o.seller_id=?",SELLER);
++        cleanup.update("UPDATE products SET current_order_id=NULL WHERE seller_id=?",SELLER);
++        cleanup.update("DELETE FROM orders WHERE seller_id=?",SELLER);
++        cleanup.update("DELETE FROM product_image_uploads WHERE owner_id=?",SELLER);
++        cleanup.update("DELETE FROM products WHERE seller_id=?",SELLER);
++        cleanup.update("DELETE FROM users WHERE id BETWEEN ? AND ?",SELLER,ADMIN);
++        cleanup.update("DELETE FROM meeting_areas WHERE id=?",AREA);
++        assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM products",Long.class)).isZero();
++        assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM users",Long.class)).isZero();
++    }
++}
+--- before/src/test/java/com/campus/market/TradeHttpLifecycleMySqlTest.java
++++ after/src/test/java/com/campus/market/TradeHttpLifecycleMySqlTest.java
+@@ -1,299 +1,7 @@
+ package com.campus.market;
+ 
+-import java.net.*;
+-import java.net.http.*;
+-import java.nio.charset.StandardCharsets;
+-import java.nio.file.*;
+-import java.time.*;
+-import java.util.*;
+-import java.util.concurrent.TimeUnit;
+-import java.util.regex.Pattern;
+-import com.fasterxml.jackson.databind.*;
+-import org.junit.jupiter.api.*;
+ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+-import org.springframework.boot.SpringApplication;
+-import org.springframework.boot.web.context.WebServerApplicationContext;
+-import org.springframework.context.ConfigurableApplicationContext;
+-import org.springframework.jdbc.core.JdbcTemplate;
+-import org.springframework.jdbc.datasource.DriverManagerDataSource;
+-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+-import static org.assertj.core.api.Assertions.*;
+ 
+-/** Actual HTTP writes and two application restarts against one isolated persistent MySQL schema. */
++/** Standard HTTP acceptance: two application restarts, database remains running. */
+ @EnabledIfSystemProperty(named="b.http.mysql",matches="true")
+-class TradeHttpLifecycleMySqlTest {
+-    static final long SELLER=990001,BUYER=990002,OTHER=990003,ADMIN=990004,AREA=990099;
+-    static final Pattern TOKEN=Pattern.compile("<meta name=\"csrf-token\" content=\"([^\"]+)\"");
+-    static final String NEGATIVE="HTTP_NEGATIVE_REVIEW_EVIDENCE";
+-    final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
+-    final List<Map<String,String>> stages=new ArrayList<>();
+-    final List<HttpClient> clients=new ArrayList<>();
+-    final String username=System.getenv().getOrDefault("DB_USERNAME","campus_app");
+-    final String password=System.getenv().getOrDefault("DB_PASSWORD","");
+-    final String loginPassword=UUID.randomUUID().toString();
+-    ConfigurableApplicationContext app;JdbcTemplate jdbc;int port,starts;boolean ownsFixture,cleanupCompleted;
+-    String mysqlVersion;
+-    long product,order,review,blockedProduct,blockedOrder,voidedChange;
+-    String meetingTime,completedTime,soldTime;
+-    long logCount;
+-    record Actor(HttpClient client,String token) {}
+-    @FunctionalInterface interface Checked {void run() throws Exception;}
+-
+-    @Test @Timeout(value=3,unit=TimeUnit.MINUTES)
+-    void runsPublicationTradeModerationAndPersistenceOverRealHttp() throws Exception {
+-        boolean success=false;
+-        try {
+-            open();
+-            stage("01-empty-mysql-and-migrations",()->{
+-                assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo(TradeHttpDatabaseGuard.SCHEMA);
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(15);
+-                for(String table:List.of("users","products","orders","reviews"))
+-                    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Long.class)).as(table).isZero();
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM meeting_areas WHERE id=?",Long.class,AREA)).isZero();
+-                ownsFixture=true;seedActors();
+-            });
+-            Actor seller=login("seller"),buyer=login("buyer"),other=login("other"),admin=login("admin");
+-            stage("02-four-real-login-sessions",()->{
+-                assertThat(data(get(seller,"/api/session",200)).path("id").asLong()).isEqualTo(SELLER);
+-                assertThat(data(get(buyer,"/api/session",200)).path("id").asLong()).isEqualTo(BUYER);
+-                assertThat(data(get(admin,"/api/session",200)).path("role").asText()).isEqualTo("ADMIN");
+-            });
+-            stage("03-publish-rejects-invalid-building",()->{
+-                postForm(seller,"/product/create",productForm("INVALID_BUILDING",16),400);
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products",Long.class)).isZero();
+-            });
+-            stage("04-publish-html-building-15",()->{
+-                postForm(seller,"/product/create",productForm("HTTP交接验收教材",15),302);
+-                product=jdbc.queryForObject("SELECT id FROM products WHERE seller_id=? AND title=?",Long.class,SELLER,"HTTP交接验收教材");
+-                assertThat(jdbc.queryForObject("SELECT building_number FROM products WHERE id=?",Integer.class,product)).isEqualTo(15);
+-                get(other,"/product/detail/"+product,404);
+-            });
+-            stage("05-admin-audit-and-public-projection",()->{
+-                postForm(admin,"/audit/"+product+"/approve",Map.of("note","独立HTTP验收"),302);
+-                var visible=data(get(other,"/api/public/products/"+product,200));
+-                assertThat(visible.path("building").asInt()).isEqualTo(15);
+-                assertThat(visible.has("sellerId")).isFalse();assertThat(visible.has("contact")).isFalse();
+-                assertThat(get(other,"/product/detail/"+product,200).body()).contains("15栋");
+-                get(other,"/admin/trade/products",403);
+-            });
+-            stage("06-missing-csrf-cannot-purchase",()->{
+-                send(buyer,"POST","/product/"+product+"/purchase","application/x-www-form-urlencoded","",null,403);
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM orders",Long.class)).isZero();
+-            });
+-            stage("07-real-html-purchase-and-ownership",()->{
+-                postForm(buyer,"/product/"+product+"/purchase",Map.of(),302);
+-                order=jdbc.queryForObject("SELECT id FROM orders WHERE product_id=?",Long.class,product);
+-                assertThat(orderData(buyer).path("status").asText()).isEqualTo("PENDING_CONFIRMATION");
+-                get(other,"/api/orders/"+order,403);
+-                get(other,"/order/"+order,403);
+-            });
+-            stage("08-seller-accepts-and-contact-is-private",()->{
+-                postForm(seller,"/order/"+order+"/accept",Map.of(),302);
+-                var response=get(buyer,"/api/orders/"+order+"/contact",200);
+-                assertThat(data(response).path("contact").asText()).isEqualTo("HTTP_SELLER_PRIVATE_CONTACT");
+-                assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+-                get(other,"/api/orders/"+order+"/contact",403);
+-                assertThat(get(buyer,"/order/"+order,200).body()).contains("appointment-building","15栋");
+-            });
+-            stage("09-appointment-proposal-not-yet-effective",()->{
+-                String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(3).withNano(0).toString();
+-                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",15,"meetingTime",future,"reason","约在15栋"),302);
+-                var detail=data(get(buyer,"/api/orders/"+order,200));
+-                assertThat(detail.path("order").path("meetingTime").isNull()).isTrue();
+-                assertThat(detail.path("pendingChange").path("proposedBuilding").asInt()).isEqualTo(15);
+-                long change=detail.path("pendingChange").path("requestId").asLong();
+-                postJson(seller,"/api/order-changes/"+change+"/accept",Map.of(),403);
+-            });
+-            stage("10-other-party-accepts-appointment",()->{
+-                long change=data(get(buyer,"/api/orders/"+order,200)).path("pendingChange").path("requestId").asLong();
+-                postForm(buyer,"/order-changes/"+change+"/accept",Map.of(),302);
+-                var saved=orderData(buyer);assertThat(saved.path("meetingBuilding").asInt()).isEqualTo(15);
+-                meetingTime=saved.path("meetingTime").asText();assertThat(meetingTime).isNotBlank();
+-            });
+-            stage("11-rejected-change-preserves-valid-appointment",()->{
+-                String future=LocalDateTime.now(ZoneOffset.ofHours(8)).plusDays(4).withNano(0).toString();
+-                postForm(seller,"/order/"+order+"/appointment",Map.of("areaId",AREA,"building",1,"meetingTime",future,"reason","改到1栋"),302);
+-                var proposed=data(get(buyer,"/api/orders/"+order,200));
+-                assertThat(proposed.path("order").path("meetingBuilding").asInt()).isEqualTo(15);
+-                postForm(buyer,"/order-changes/"+proposed.path("pendingChange").path("requestId").asLong()+"/reject",Map.of(),302);
+-                assertThat(orderData(buyer).path("meetingTime").asText()).isEqualTo(meetingTime);
+-                assertThat(orderData(buyer).path("meetingBuilding").asInt()).isEqualTo(15);
+-                logCount=jdbc.queryForObject("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",Long.class,order);
+-            });
+-            stage("12-first-restart-invalidates-old-session",()->{
+-                restart();get(buyer,"/api/user/orders",401);
+-            });
+-            Actor seller2=login("seller"),buyer2=login("buyer"),admin2=login("admin"),other2=login("other");
+-            stage("13-appointment-and-history-persist",()->{
+-                var persisted=orderData(buyer2);
+-                assertThat(persisted.path("status").asText()).isEqualTo("WAITING_HANDOVER");
+-                assertThat(persisted.path("meetingBuilding").asInt()).isEqualTo(15);
+-                assertThat(persisted.path("meetingTime").asText()).isEqualTo(meetingTime);
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_action_logs WHERE order_id=?",Long.class,order)).isEqualTo(logCount);
+-            });
+-            stage("14-complete-writes-sold-timestamp-and-closes-contact",()->{
+-                postForm(buyer2,"/order/"+order+"/complete",Map.of(),302);
+-                assertThat(orderData(buyer2).path("status").asText()).isEqualTo("COMPLETED");
+-                completedTime=orderData(buyer2).path("completedAt").asText();
+-                assertThat(jdbc.queryForObject("SELECT trade_status FROM products WHERE id=?",String.class,product)).isEqualTo("SOLD");
+-                soldTime=jdbc.queryForObject("SELECT CAST(sold_at AS CHAR) FROM products WHERE id=?",String.class,product);assertThat(soldTime).isNotBlank();
+-                get(buyer2,"/api/orders/"+order+"/contact",403);
+-                assertThat(get(buyer2,"/order/"+order,200).body()).doesNotContain("id=\"appointment-building\"");
+-            });
+-            stage("15-one-buyer-review-and-sent-received-pages",()->{
+-                postForm(buyer2,"/order/"+order+"/review",Map.of("score",1,"content",NEGATIVE),302);
+-                review=jdbc.queryForObject("SELECT id FROM reviews WHERE order_id=?",Long.class,order);
+-                postJson(buyer2,"/api/orders/"+order+"/review",Map.of("score",5,"content","重复"),409);
+-                assertThat(data(get(buyer2,"/api/user/reviews",200)).path("total").asLong()).isEqualTo(1);
+-                assertThat(data(get(seller2,"/api/user/reviews/received",200)).path("items").get(0).path("content").asText()).isEqualTo(NEGATIVE);
+-                assertThat(get(seller2,"/user/reviews/received",200).body()).contains(NEGATIVE);
+-                assertThat(data(get(other2,"/api/user/reviews/received",200)).path("total").asLong()).isZero();
+-            });
+-            stage("16-seller-deletion-cannot-remove-negative-review",()->{
+-                postForm(seller2,"/product/"+product+"/delete",Map.of(),302);
+-                get(other2,"/product/detail/"+product,404);
+-                assertThat(data(get(other2,"/api/public/sellers/"+SELLER+"/reviews",200)).path("total").asLong()).isEqualTo(1);
+-                assertThat(get(other2,"/seller/"+SELLER+"/reviews",200).body()).contains(NEGATIVE,"1.0");
+-                postJson(seller2,"/api/admin/reviews/"+review+"/hide",Map.of("reason","卖家自行隐藏"),403);
+-            });
+-            stage("17-admin-hides-review-and-retains-evidence",()->{
+-                postForm(admin2,"/admin/trade/reviews/"+review+"/hide",Map.of("reason","HTTP独立验收屏蔽"),302);
+-                assertThat(data(get(other2,"/api/public/sellers/"+SELLER+"/reviews",200)).path("total").asLong()).isZero();
+-                var received=get(seller2,"/api/user/reviews/received",200);
+-                assertThat(received.body()).doesNotContain(NEGATIVE,"HTTP独立验收屏蔽");
+-                var row=data(received).path("items").get(0);assertThat(row.path("hidden").asBoolean()).isTrue();assertThat(row.path("content").isNull()).isTrue();
+-                assertThat(data(get(admin2,"/api/admin/reviews/"+review,200)).path("content").asText()).isEqualTo(NEGATIVE);
+-            });
+-            stage("18-second-product-and-pending-cancellation",()->{
+-                var created=data(postJson(seller2,"/api/products/create",productForm("HTTP关单验收商品",1),200));blockedProduct=created.path("productId").asLong();assertThat(blockedProduct).isPositive();
+-                postForm(admin2,"/audit/"+blockedProduct+"/approve",Map.of("note","验收"),302);
+-                blockedOrder=data(postJson(buyer2,"/api/orders/create",Map.of("productId",blockedProduct),200)).path("orderId").asLong();
+-                postForm(seller2,"/order/"+blockedOrder+"/accept",Map.of(),302);
+-                postForm(buyer2,"/order/"+blockedOrder+"/changes",Map.of("reason","待对方确认取消"),302);
+-                voidedChange=data(get(buyer2,"/api/orders/"+blockedOrder,200)).path("pendingChange").path("requestId").asLong();
+-                assertThat(voidedChange).isPositive();
+-            });
+-            stage("19-admin-list-and-force-close-are-real",()->{
+-                String listing=get(admin2,"/admin/trade/products?productId="+blockedProduct,200).body();assertThat(listing).contains("HTTP关单验收商品");
+-                postJson(admin2,"/api/admin/products/"+blockedProduct+"/force-off-shelf",Map.of("reason","HTTP独立验收关单"),200);
+-                assertThat(data(get(buyer2,"/api/orders/"+blockedOrder,200)).path("order").path("status").asText()).isEqualTo("ADMIN_CLOSED");
+-                assertThat(jdbc.queryForObject("SELECT status FROM order_change_requests WHERE id=?",String.class,voidedChange)).isEqualTo("VOIDED");
+-                get(buyer2,"/api/orders/"+blockedOrder+"/contact",403);
+-                postJson(buyer2,"/api/orders/"+blockedOrder+"/complete",Map.of(),409);
+-                postJson(seller2,"/api/order-changes/"+voidedChange+"/accept",Map.of(),409);
+-            });
+-            stage("20-second-restart-terminal-history-persists",()->{
+-                restart();
+-                Actor buyer3=login("buyer"),seller3=login("seller"),admin3=login("admin");
+-                assertThat(orderData(buyer3).path("completedAt").asText()).isEqualTo(completedTime);
+-                assertThat(jdbc.queryForObject("SELECT CAST(sold_at AS CHAR) FROM products WHERE id=?",String.class,product)).isEqualTo(soldTime);
+-                assertThat(orderData(buyer3).path("status").asText()).isEqualTo("COMPLETED");
+-                assertThat(jdbc.queryForObject("SELECT deleted_at IS NOT NULL FROM products WHERE id=?",Boolean.class,product)).isTrue();
+-                assertThat(data(get(seller3,"/api/user/reviews/received",200)).path("items").get(0).path("hidden").asBoolean()).isTrue();
+-                assertThat(data(get(admin3,"/api/admin/reviews/"+review,200)).path("content").asText()).isEqualTo(NEGATIVE);
+-                assertThat(data(get(buyer3,"/api/orders/"+blockedOrder,200)).path("order").path("status").asText()).isEqualTo("ADMIN_CLOSED");
+-                assertThat(jdbc.queryForObject("SELECT audit_status FROM products WHERE id=?",String.class,blockedProduct)).isEqualTo("BLOCKED");
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trade_moderation_logs",Long.class)).isEqualTo(2);
+-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=TRUE",Long.class)).isEqualTo(15);
+-            });
+-            success=true;
+-        } finally {
+-            try {if(ownsFixture) {cleanup();cleanupCompleted=true;}}
+-            catch(Exception|AssertionError failure) {success=false;throw failure;}
+-            finally {
+-                for(var client:clients) client.close();
+-                if(app!=null) app.close();
+-                var directory=Path.of("target","trade-http-acceptance");Files.createDirectories(directory);
+-                var report=new LinkedHashMap<String,Object>();report.put("checkedAt",OffsetDateTime.now(ZoneOffset.ofHours(8)).toString());
+-                report.put("result",success?"PASS":"FAIL");report.put("java",System.getProperty("java.version"));
+-                report.put("os",System.getProperty("os.name"));report.put("database",TradeHttpDatabaseGuard.SCHEMA);
+-                report.put("mysqlVersion",mysqlVersion);report.put("fixtureCleanup",ownsFixture?cleanupCompleted:null);
+-                report.put("applicationStarts",starts);report.put("applicationRestarts",Math.max(0,starts-1));
+-                report.put("stages",stages);report.put("scope","Real local HTTP, MySQL, two application restarts; SQL only for fixture setup, assertions and cleanup");
+-                report.put("pending",List.of("Windows/manual browser rendering","real phone camera","three independent member machines","shared deployment and signoff"));
+-                json.writerWithDefaultPrettyPrinter().writeValue(directory.resolve("result.json").toFile(),report);
+-            }
+-        }
+-    }
+-
+-    void stage(String name,Checked check) throws Exception {
+-        try {check.run();stages.add(Map.of("stage",name,"result","PASS"));System.out.println("HTTP_STAGE_PASS "+name);}
+-        catch(Exception|AssertionError failure) {stages.add(Map.of("stage",name,"result","FAIL"));throw failure;}
+-    }
+-    String databaseUrl() {
+-        int databasePort=Integer.parseInt(System.getenv().getOrDefault("B_HTTP_DB_PORT","3306"));
+-        String url="jdbc:mysql://127.0.0.1:"+databasePort+"/"+TradeHttpDatabaseGuard.SCHEMA+"?connectionTimeZone=Asia/Shanghai";
+-        TradeHttpDatabaseGuard.validate(url,url);return url;
+-    }
+-    void open() {
+-        var application=new SpringApplication(CampusMarketApplication.class);application.addInitializers(new TradeHttpDatabaseGuard());
+-        app=application.run("--spring.profiles.active=mysql","--server.address=127.0.0.1","--server.port=0",
+-            "--spring.datasource.url="+databaseUrl(),"--spring.flyway.url="+databaseUrl(),"--spring.sql.init.mode=never",
+-            "--spring.flyway.enabled=true","--market.preview-seed=false","--market.product-images.cleanup-enabled=false",
+-            "--server.servlet.session.cookie.secure=false","--spring.main.banner-mode=off");
+-        port=((WebServerApplicationContext)app).getWebServer().getPort();jdbc=app.getBean(JdbcTemplate.class);starts++;
+-        mysqlVersion=jdbc.queryForObject("SELECT VERSION()",String.class);
+-    }
+-    void restart() {app.close();app=null;open();}
+-    void seedActors() {
+-        String hash=new BCryptPasswordEncoder().encode(loginPassword);
+-        jdbc.update("INSERT INTO meeting_areas(id,name) VALUES(?, 'HTTP独立验收区域')",AREA);
+-        String[] actors={"seller","buyer","other","admin"};
+-        for(int i=0;i<actors.length;i++) jdbc.update("INSERT INTO users(id,account,password_hash,nickname,role,contact) VALUES(?,?,?,?,?,?)",
+-            SELLER+i,"http_"+actors[i],hash,"HTTP验收"+actors[i],i==3?"ADMIN":"USER",i==0?"HTTP_SELLER_PRIVATE_CONTACT":"HTTP_BUYER_PRIVATE_CONTACT");
+-    }
+-    Map<String,Object> productForm(String title,int building) {
+-        return Map.of("title",title,"categoryId",1,"areaId",AREA,"building",building,"price","42.50","conditionText","九成新","description","独立HTTP全链路验收，不是业务样本");
+-    }
+-    Actor login(String account) throws Exception {
+-        var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL))
+-            .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();clients.add(client);
+-        Actor anonymous=new Actor(client,null);String token=token(get(anonymous,"/login",200).body());
+-        postForm(new Actor(client,token),"/auth/login",Map.of("account","http_"+account,"password",loginPassword),302);
+-        return new Actor(client,token(get(anonymous,"/user/center",200).body()));
+-    }
+-    String token(String html) {var match=TOKEN.matcher(html);assertThat(match.find()).as("real HTML CSRF token").isTrue();return match.group(1);}
+-    HttpResponse<String> get(Actor actor,String route,int expected) throws Exception {return send(actor,"GET",route,null,null,null,expected);}
+-    HttpResponse<String> postForm(Actor actor,String route,Map<String,?> fields,int expected) throws Exception {
+-        var parameters=new LinkedHashMap<String,Object>(fields);parameters.put("_csrf",actor.token());
+-        String body=parameters.entrySet().stream().map(e->encode(e.getKey())+"="+encode(String.valueOf(e.getValue()))).collect(java.util.stream.Collectors.joining("&"));
+-        return send(actor,"POST",route,"application/x-www-form-urlencoded",body,null,expected);
+-    }
+-    HttpResponse<String> postJson(Actor actor,String route,Map<String,?> fields,int expected) throws Exception {
+-        return send(actor,"POST",route,"application/json",json.writeValueAsString(fields),actor.token(),expected);
+-    }
+-    HttpResponse<String> send(Actor actor,String method,String route,String type,String body,String csrf,int expected) throws Exception {
+-        var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+route)).timeout(Duration.ofSeconds(10));
+-        if(type!=null) request.header("Content-Type",type);if(csrf!=null) request.header("X-CSRF-TOKEN",csrf);
+-        if(method.equals("GET")) request.GET();else request.POST(HttpRequest.BodyPublishers.ofString(body));
+-        var response=actor.client().send(request.build(),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+-        assertThat(response.statusCode()).as("%s %s",method,route).isEqualTo(expected);
+-        if(expected==302) {
+-            var destination=URI.create("http://127.0.0.1:"+port).resolve(response.headers().firstValue("Location").orElseThrow());
+-            assertThat(destination.getHost()).isEqualTo("127.0.0.1");assertThat(destination.getPort()).isEqualTo(port);
+-            assertThat(destination.getPath()).doesNotStartWith("/login");
+-        }
+-        return response;
+-    }
+-    JsonNode data(HttpResponse<String> response) throws Exception {
+-        var root=json.readTree(response.body());assertThat(root.path("code").asInt(-1)).isZero();return root.path("data");
+-    }
+-    JsonNode orderData(Actor actor) throws Exception {return data(get(actor,"/api/orders/"+order,200)).path("order");}
+-    String encode(String value) {return URLEncoder.encode(value,StandardCharsets.UTF_8);}
+-    void cleanup() {
+-        // Only fixture-owned identities; no schema DROP, TRUNCATE, or cleanup against a member database.
+-        var cleanup=new JdbcTemplate(new DriverManagerDataSource(databaseUrl(),username,password));
+-        cleanup.update("DELETE FROM trade_moderation_logs WHERE actor_id=?",ADMIN);
+-        cleanup.update("DELETE FROM reviews WHERE author_id=?",BUYER);
+-        cleanup.update("DELETE c FROM order_change_requests c JOIN orders o ON o.id=c.order_id WHERE o.seller_id=?",SELLER);
+-        cleanup.update("DELETE l FROM order_action_logs l JOIN orders o ON o.id=l.order_id WHERE o.seller_id=?",SELLER);
+-        cleanup.update("UPDATE products SET current_order_id=NULL WHERE seller_id=?",SELLER);
+-        cleanup.update("DELETE FROM orders WHERE seller_id=?",SELLER);
+-        cleanup.update("DELETE FROM product_image_uploads WHERE owner_id=?",SELLER);
+-        cleanup.update("DELETE FROM products WHERE seller_id=?",SELLER);
+-        cleanup.update("DELETE FROM users WHERE id BETWEEN ? AND ?",SELLER,ADMIN);
+-        cleanup.update("DELETE FROM meeting_areas WHERE id=?",AREA);
+-        assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM products",Long.class)).isZero();
+-        assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM users",Long.class)).isZero();
+-    }
+-}
++class TradeHttpLifecycleMySqlTest extends TradeHttpAcceptance {}
+--- before/scripts/build-evidence.ps1
++++ after/scripts/build-evidence.ps1
+@@ -33,6 +33,7 @@
+         'com.campus.market.ReceivedReviewMySqlIntegrationTest' = 'received.reviews.mysql'
+         'com.campus.market.TradePerformanceMySqlTest' = 'b.performance.mysql'
+         'com.campus.market.TradeHttpLifecycleMySqlTest' = 'b.http.mysql'
++        'com.campus.market.TradeDatabaseRestartMySqlTest' = 'b.db.restart.mysql'
+     }
+     foreach ($report in $reports) {
+         [xml]$xml = Get-Content -LiteralPath $report.FullName -Raw -Encoding UTF8
+--- before/scripts/verify-trade-db-restart.ps1
++++ after/scripts/verify-trade-db-restart.ps1
+@@ -0,0 +1,34 @@
++param([string]$MySqlBin = 'C:\Program Files\MySQL\MySQL Server 8.0\bin')
++$ErrorActionPreference = 'Stop'
++$root = Split-Path -Parent $PSScriptRoot
++if (-not (Test-Path -LiteralPath (Join-Path $MySqlBin 'mysqld.exe') -PathType Leaf)) {
++    throw '未找到mysqld.exe，请用-MySqlBin指定MySQL 8.0程序的bin目录。'
++}
++$previous = @{}
++foreach ($name in @('DB_USERNAME','DB_PASSWORD','B_RESTART_MYSQL_BIN')) {
++    $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
++}
++try {
++    $env:DB_USERNAME = 'root'
++    $env:DB_PASSWORD = ''
++    $env:B_RESTART_MYSQL_BIN = (Resolve-Path -LiteralPath $MySqlBin).ProviderPath
++    Push-Location -LiteralPath $root
++    try {
++        $report = Join-Path $root 'target/trade-db-restart/result.json'
++        if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report -Force }
++        Write-Host '正在新建独立临时MySQL实例，随机本机端口；本轮会重启该实例两次。'
++        & (Join-Path $root 'mvnw.cmd') '-Dtest=TradeDatabaseRestartMySqlTest' '-Db.db.restart.mysql=true' 'test'
++        if ($LASTEXITCODE -ne 0) { throw '数据库重启验收失败，请查看本轮日志。' }
++        if (-not (Test-Path -LiteralPath $report)) { throw '没有生成本轮数据库重启报告。' }
++        $result = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
++        if ($result.result -ne 'PASS' -or $result.stages.Count -ne 20 -or $result.applicationRestarts -ne 2 -or
++            $result.databaseRestarts -ne 2 -or $result.databaseProcessIds.Count -ne 3 -or $result.fixtureCleanup -ne $true -or
++            $result.databaseStopped -ne $true -or $result.dataDirectoryRemoved -ne $true) {
++            throw '本轮报告未达到20阶段、两次数据库重启和清理完成的要求。'
++        }
++        Write-Host '20阶段通过；应用与独立数据库均重启两次，交易历史保留。'
++        Write-Host '结果：target/trade-db-restart/result.json'
++    } finally { Pop-Location }
++} finally {
++    foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
++}

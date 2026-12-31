@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}"><body>
+<section class="container collection-page wanted-detail-page"><a class="breadcrumb-link" th:href="@{/wanted/list}">← 返回求购广场</a>
+  <article class="wanted-detail"><span class="wanted-badge">求购中</span><h1 th:text="${post.title}"></h1><p class="budget" th:text="'预算 ¥' + ${post.budget}"></p><dl class="product-facts"><div><dt>分类</dt><dd th:text="${post.categoryName}"></dd></div><div><dt>校园区域</dt><dd th:text="${post.areaName}"></dd></div><div><dt>发布者</dt><dd th:text="${post.ownerNickname}"></dd></div><div><dt>发布时间</dt><dd th:text="${#temporals.format(post.createdAt,'yyyy-MM-dd HH:mm')}"></dd></div></dl><div class="detail-description"><h2>具体需求</h2><p class="plain-content" th:text="${post.description}"></p></div><p class="detail-hint">求购详情不公开发布者联系方式。</p><a class="text-link" th:href="@{/wanted/list}">看看其他同学的需求 →</a></article>
+</section></body></html>

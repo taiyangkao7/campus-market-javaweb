@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('请求未完成', ~{::section})}">
+<body>
+<section class="focused-panel error-panel">
+  <p class="error-number" th:text="${status}">404</p>
+  <h1 th:if="${status == 403}" class="force-off-denied" style="color:#c62828;font-weight:800;font-size:1.35rem">你的权限不够</h1>
+  <img th:if="${status == 403}" class="force-off-meme" th:src="@{/images/no-permission.jpg}" alt="禁止：你没有权限这样做" width="384" height="209">
+  <h1 th:unless="${status == 403}" th:text="${errorMessage}">页面或记录不存在</h1>
+  <p class="intro">你可以返回首页继续浏览。</p>
+  <ul class="field-errors" th:if="${fieldErrors != null && !fieldErrors.isEmpty()}"><li th:each="field : ${fieldErrors}" th:text="${field.value}"></li></ul>
+  <div class="hero-actions"><a class="button" th:href="@{/}">返回首页</a><a class="text-link" th:if="${status == 401}" th:href="@{/login}">前往登录</a></div>
+</section>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body>
+<section class="auth-page">
+  <div class="auth-card register-card">
+    <div class="auth-form-panel">
+      <p class="eyebrow">JOIN OUR CAMPUS</p>
+      <h1>从这里，遇见校园好物</h1>
+      <p class="intro">创建账号，开启你的好物循环。</p>
+      <p class="field-help">注册后会显示一次恢复码，请保存好，以便忘记密码时找回账号。</p>
+      <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+      <form th:action="@{/auth/register}" method="post" class="account-form">
+        <div class="form-row">
+          <div class="form-field"><label for="register-account">账号 <span class="required-mark">*</span></label><input id="register-account" name="account" type="text" required minlength="4" maxlength="40" pattern="[A-Za-z0-9_]{4,40}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="4—40 位字母、数字或下划线" th:value="${registerForm.account}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('account')}" aria-describedby="register-account-error"><div id="register-account-error" th:insert="~{fragments/forms :: fieldError('account')}"></div></div>
+          <div class="form-field"><label for="register-nickname">昵称 <span class="required-mark">*</span></label><input id="register-nickname" name="nickname" type="text" required maxlength="40" autocomplete="nickname" placeholder="大家怎么称呼你" th:value="${registerForm.nickname}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('nickname')}" aria-describedby="register-nickname-error"><div id="register-nickname-error" th:insert="~{fragments/forms :: fieldError('nickname')}"></div></div>
+        </div>
+        <p class="field-help account-help">账号不区分大小写，注册后不能修改。</p>
+        <div class="form-field"><label for="register-password">密码 <span class="required-mark">*</span></label><input id="register-password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="设置你的登录密码" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('password')}" aria-describedby="password-help register-password-error"><p id="password-help" class="field-help">至少 8 个字符，最长 72 个 UTF-8 字节（中文通常占 3 字节）。</p><div id="register-password-error" th:insert="~{fragments/forms :: fieldError('password')}"></div></div>
+        <div class="form-field"><label for="register-confirm">确认密码 <span class="required-mark">*</span></label><input id="register-confirm" name="confirmPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="请再输入一次密码" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('confirmPassword')}" aria-describedby="register-confirm-error"><div id="register-confirm-error" th:insert="~{fragments/forms :: fieldError('confirmPassword')}"></div></div>
+        <div class="form-field"><label for="register-contact">联系方式 <span class="optional-label">选填</span></label><input id="register-contact" name="contact" type="text" maxlength="120" placeholder="手机号、微信号或邮箱" th:value="${registerForm.contact}" th:attr="aria-invalid=${fieldErrors != null && fieldErrors.containsKey('contact')}" aria-describedby="contact-help register-contact-error"><p id="contact-help" class="field-help">仅用于交易沟通，不在公开页面展示，也可稍后填写。</p><div id="register-contact-error" th:insert="~{fragments/forms :: fieldError('contact')}"></div></div>
+        <button type="submit" class="button form-submit">注册账号</button>
+      </form>
+      <p class="auth-switch">已有账号？<a th:href="@{/login}">前往登录 <span aria-hidden="true">→</span></a></p>
+    </div>
+    <div class="auth-visual"><div class="auth-visual-copy"><span class="auth-visual-kicker">很高兴在校园遇见你</span><h2>让每一件好物，<br>都有新的故事。</h2><p>和同学分享闲置，<br>把温暖与实用一起传递。</p><div class="auth-benefit"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>联系方式不在公开页面展示</div></div></div>
+  </div>
+</section>
+</body>
+</html>

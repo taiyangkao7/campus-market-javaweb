@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
+<body><section class="container member-page wanted-form-page">
+  <link rel="stylesheet" th:href="@{/css/product-camera.css(v='b2-gallery-1')}">
+  <script defer th:src="@{/js/product-photo-selection.js(v='b2-gallery-1')}"></script>
+  <script defer th:src="@{/js/product-camera.js(v='b2-gallery-1')}"></script>
+  <a class="breadcrumb-link" th:href="@{/user/products}">← 返回我的商品</a>
+  <div class="profile-card">
+    <p class="eyebrow">SHARE YOUR FINDS</p><h1 th:text="${editing ? '修改商品' : '发布闲置'}">发布闲置</h1>
+    <p class="intro">如实描述物品，提交后等待管理员审核。</p>
+    <p th:replace="~{fragments/forms :: fieldError('form')}"></p>
+    <p class="notice" th:if="${#lists.isEmpty(dictionaries.categories) or #lists.isEmpty(dictionaries.areas)}">暂无可用分类或校园区域，请联系管理员维护后再发布。</p>
+    <form th:action="@{${formAction}}" method="post" enctype="multipart/form-data" class="account-form wanted-form">
+      <div class="form-field"><label for="product-title">商品标题 *</label>
+        <input id="product-title" name="title" maxlength="120" required placeholder="例如：高等数学第八版教材" th:value="${productForm.title}">
+        <p th:replace="~{fragments/forms :: fieldError('title')}"></p></div>
+      <div class="form-field"><label for="product-category">商品分类 *</label>
+          <select id="product-category" name="categoryId" required><option value="">请选择分类</option>
+            <option th:each="entry : ${dictionaries.categories}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${productForm.categoryId == entry.id}"></option></select>
+          <p th:replace="~{fragments/forms :: fieldError('categoryId')}"></p></div>
+      <div class="wanted-form-row">
+        <div class="form-field"><label for="product-area">校园区域 *</label>
+          <select id="product-area" name="areaId" required><option value="">请选择区域</option>
+            <option th:each="entry : ${dictionaries.areas}" th:value="${entry.id}" th:text="${entry.name}" th:selected="${productForm.areaId == entry.id}"></option></select>
+          <p th:replace="~{fragments/forms :: fieldError('areaId')}"></p></div>
+        <div class="form-field"><label for="product-building">楼栋 *</label>
+          <select id="product-building" name="building" required><option value="">请选择楼栋</option>
+            <option th:each="building : ${#numbers.sequence(1,15)}" th:value="${building}" th:text="${building + '栋'}" th:selected="${productForm.building == building}"></option></select>
+          <p th:replace="~{fragments/forms :: fieldError('building')}"></p></div>
+      </div>
+      <div class="form-field"><label for="product-price">价格（元）*</label>
+        <input id="product-price" name="price" type="number" min="0" max="99999999.99" step="0.01" required th:value="${productForm.price}">
+        <p th:replace="~{fragments/forms :: fieldError('price')}"></p></div>
+      <div class="form-field"><label for="product-condition">商品成色 *</label>
+        <input id="product-condition" name="conditionText" maxlength="40" required placeholder="例如：九成新，封面有少量折痕" th:value="${productForm.conditionText}">
+        <p th:replace="~{fragments/forms :: fieldError('conditionText')}"></p></div>
+      <div class="form-field"><label for="product-description">商品描述 *</label>
+        <textarea id="product-description" name="description" maxlength="2000" rows="6" required placeholder="说明使用情况、配件和瑕疵，请勿填写私人联系方式。" th:text="${productForm.description}"></textarea>
+        <p th:replace="~{fragments/forms :: fieldError('description')}"></p></div>
+      <div class="form-field">
+        <label for="product-file">商品图片（选填，最多5张）</label>
+        <input id="product-file" name="file" type="file" multiple accept="image/png,image/jpeg,.png,.jpg,.jpeg" aria-describedby="image-help">
+        <div class="product-camera-actions"><button id="product-camera-open" type="button" class="button button-outline">拍照追加</button></div>
+        <p id="image-help" class="intro">相册可多选，也可分次追加。每张PNG或JPEG不超过5MB，宽高各不超过4096像素，总像素不超过1200万。</p>
+        <p class="intro">点击某张照片下的“移除”，确认后仅移除该张；第一张默认为封面，可自行更换。编辑页的变更提交成功后才生效。</p>
+        <p id="product-camera-status" class="product-camera-status" role="status" aria-live="polite"></p>
+        <div id="product-image-fields">
+          <input th:each="path : ${imagePreviews}" type="hidden" name="imagePaths" th:value="${path}" data-saved-image>
+        </div>
+        <input id="product-image-cover" type="hidden" name="cover" value="">
+        <div id="product-image-list" class="product-image-list" aria-label="已选商品照片"></div>
+        <noscript><p>完整的追加、逐张确认移除和封面设置需要启用JavaScript。未启用时，选中的文件将追加在已有照片之后。</p>
+          <div th:each="path : ${imagePreviews}"><img th:src="${path}" alt="原有商品图片" width="160" height="120"></div></noscript>
+        <p th:replace="~{fragments/forms :: fieldError('file')}"></p>
+        <p th:replace="~{fragments/forms :: fieldError('imagePath')}"></p>
+        <p th:replace="~{fragments/forms :: fieldError('imagePaths')}"></p>
+      </div>
+      <details><summary>教材信息（选填）</summary>
+        <div class="form-field"><label for="course-name">课程名称</label><input id="course-name" name="courseName" maxlength="80" th:value="${productForm.courseName}"><p th:replace="~{fragments/forms :: fieldError('courseName')}"></p></div>
+        <div class="form-field"><label for="major">适用专业</label><input id="major" name="major" maxlength="80" th:value="${productForm.major}"><p th:replace="~{fragments/forms :: fieldError('major')}"></p></div>
+        <div class="form-field"><label for="edition">教材版本</label><input id="edition" name="edition" maxlength="40" th:value="${productForm.edition}"><p th:replace="~{fragments/forms :: fieldError('edition')}"></p></div>
+        <div class="form-field"><label for="isbn">ISBN</label><input id="isbn" name="isbn" maxlength="20" th:value="${productForm.isbn}"><p th:replace="~{fragments/forms :: fieldError('isbn')}"></p></div>
+      </details>
+      <div class="inline-actions">
+        <button type="submit" class="button" th:disabled="${#lists.isEmpty(dictionaries.categories) or #lists.isEmpty(dictionaries.areas)}">提交审核</button>
+        <a class="button button-outline" th:href="@{/user/products}">取消</a>
+      </div>
+    </form>
+    <dialog id="product-camera-dialog" class="product-camera-dialog" aria-labelledby="product-camera-title" aria-describedby="product-camera-dialog-status">
+      <h2 id="product-camera-title">拍摄商品照片</h2>
+      <video id="product-camera-video" autoplay playsinline muted aria-label="相机实时预览"></video>
+      <p id="product-camera-dialog-status" class="product-camera-status" role="status" aria-live="polite"></p>
+      <div class="product-camera-actions">
+        <button id="product-camera-snap" type="button" class="button" disabled>拍一张</button>
+        <button id="product-camera-close" type="button" class="button button-outline" autofocus>取消并关闭相机</button>
+      </div>
+    </dialog>
+  </div>
+</section></body></html>

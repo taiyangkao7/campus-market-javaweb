@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
+<nav th:fragment="pages(result, navigation)" class="pagination" aria-label="分页" th:if="${result.totalPages() > 1 or result.page > 1}">
+  <a th:if="${result.page > 1}" th:href="${navigation.first}">首页</a>
+  <a rel="prev" th:if="${navigation.previous != null}" th:href="${navigation.previous}">上一页</a>
+  <a th:each="link : ${navigation.links}" th:href="${link.url}" th:text="${link.number}" th:attr="aria-current=${link.current ? 'page' : null}"></a>
+  <a rel="next" th:if="${navigation.next != null}" th:href="${navigation.next}">下一页</a>
+  <a th:if="${navigation.next != null}" th:href="${navigation.last}">末页</a>
+  <span class="pagination-count" th:text="'第 ' + ${result.page} + ' 页 · 共 ' + ${result.totalPages()} + ' 页'"></span>
+</nav>
+</body></html>

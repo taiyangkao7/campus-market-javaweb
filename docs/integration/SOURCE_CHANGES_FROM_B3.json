@@ -1,0 +1,307 @@
+{
+  "baseline": "B3_orders_handoff_20261025 source snapshot",
+  "target": "20261027-B456-buildings-review-entries",
+  "scope": "src only; documentation and evidence updates not included",
+  "files": [
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/controller/PublicProductController.java",
+      "status": "modified",
+      "before_sha256": "e66456e6a405805f961ef7b72c6e81506ada5ef3a610a6339a5d99ca95e17953",
+      "after_sha256": "c52d71487ec96163a6b195a952171b6dda596a06cf040beb261cf7bf4855ee9f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/dto/PublicProduct.java",
+      "status": "modified",
+      "before_sha256": "ec5425a91af39e200ca3aa6961d878431af6aa68a428ed6e897fa9d2e292b938",
+      "after_sha256": "b133a8c53fd619b4f2eb094fa2fcf78bd1fe93ae9e89866b11b36eec4385c3d6"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/repository/PublicProductRepository.java",
+      "status": "modified",
+      "before_sha256": "f14d897e568148efae2320ebd23bb712b11e7763f089f2f236b8002cbad74577",
+      "after_sha256": "31ce581af76104de0fd8d31e0ddafa1f0df42ab966bff4e3686e1dfcd2559f60"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/catalog/service/PublicProductService.java",
+      "status": "modified",
+      "before_sha256": "bae45d3d87a6e9f879f480cb11ce81fe6de9a22e9543bb5287586afbdb3ecc60",
+      "after_sha256": "02444d3a69f8c1f2d7a76bc4bc9d2f667496daacedfe73f5e0d94dfd7ecb903e"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/controller/ProductController.java",
+      "status": "modified",
+      "before_sha256": "8325c9cda80d3658579b802193a4a5a8ab37e1cfabf146df4d448a648eea1bb1",
+      "after_sha256": "a34f9a863b2e742b14050b9b3128b1a20bb62f4aae8547d53800ae4228ca99c2"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/dto/ProductForm.java",
+      "status": "modified",
+      "before_sha256": "de0e20f62762909403db7dff701f3a2f815dbd5f3823bfb4e4bb705137709048",
+      "after_sha256": "83a9b190230df735303f431387fd3797385c6b3c4675b27a1968691e29015fe7"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/product/repository/ProductRepository.java",
+      "status": "modified",
+      "before_sha256": "97a3b154f031721ef5e61fd472354e537790f47d91da39b7623869385aec7fa6",
+      "after_sha256": "3698322377031a65cfc789b0d47bf24aabf00c54a5cee4a34db9e034138d244f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/OrderApiController.java",
+      "status": "modified",
+      "before_sha256": "e270726f3a549f3a7bdc1bdeca58d4dc5ddb6da2dd3d5751870efec8163d6271",
+      "after_sha256": "e54738d3f8815e5fe3ccbb1840ea5adc58495fec6d10228702d8867758d35d58"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/OrderPageController.java",
+      "status": "modified",
+      "before_sha256": "1d1e8ffa002c3a64a5daebf74568d5b82332b28a60915739bad6435578bbc030",
+      "after_sha256": "dd2bf5d9030a7b36a2afbf388bfb3faa73e917b604420a109165b17f8f47ba4f"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/PublicReviewController.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "b1f1552e4069aab4c0e33fd92eda0eb4e4cf1e7c493291d88cdd6baf70955f14"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/SellerReviewPageController.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "676dc89472c9b59fafc0bcf16c30335be119a74792ad045ad1e4c862e5133ff3"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/controller/TradeModerationController.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "c720737b0a06a64028186738d254a15d97018c1e6f6de5d1c6875f1f74eb2934"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/dto/OrderForms.java",
+      "status": "modified",
+      "before_sha256": "72e15dd33419fde12cfc08b7cd73106ad07ef4416dba5abdb66bd27eb6a10d6f",
+      "after_sha256": "157deec24f1cae7571730f5a777605488fa91f9b3148b125ba896bac1f0d6d91"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/integration/OwnReviewsPage.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "8c7e9062fe6fa3147e43bfa03be9f82138d634106de172ca3604e14eb5802941"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/OrderRepository.java",
+      "status": "modified",
+      "before_sha256": "ea651027919cfcc6fe5978139e698e7137d36ec077a820d0c567f465999c2dd0",
+      "after_sha256": "ab3b079f86e5c06c4220b28b5223be5e87bc6d96ba26329f7a3b79580fd1a9db"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/ReviewRepository.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "ca0937a74512fd8d5e178e82969d97387939817bad34b568b7e4cbcbc7f376ff"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/repository/TradeModerationRepository.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "a8048c1a04d147e1d1f493f1c2e3fe406632ab1cb7c8ec9d046bcc3fd829555a"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/OrderContactService.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "11b8681a69fca87125bd8826fc0c47f85f9b7a2f85b933bfa840b39209037669"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/OrderQueryService.java",
+      "status": "modified",
+      "before_sha256": "c01f2faed40a1f84875587074cd70a4a070a95855020d1668cf725197c439881",
+      "after_sha256": "b45cb01fd76842ac86ca1c2ce1b6f73b6384a5fa53d99d9ebaa65a7d51d0d139"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/ReviewService.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "22002f7d6bff2616465c47fd634f80600c3390363ba5a67f03e98a8012bfde26"
+    },
+    {
+      "path": "src/main/java/com/campus/market/module/trade/service/TradeStateService.java",
+      "status": "modified",
+      "before_sha256": "7da6a7255c940631889863931977c8026c59422e82a843f6e1ae846a9189120f",
+      "after_sha256": "6ac487233ebdf3f1b3e882aa5b0f8f2b852d938936f54d1ef4347b5e6af93306"
+    },
+    {
+      "path": "src/main/resources/db/migration/V011__b_trade_moderation_audit.sql",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "3f9030f8da0300403da35e6a082ea1cd0580b90b2918ef616bfc4706c93faaed"
+    },
+    {
+      "path": "src/main/resources/db/migration/V012__appointment_building.sql",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "8bb58a92a378bbb4768d9320465e63ca6b63e284fef582de98dd0982004df8e8"
+    },
+    {
+      "path": "src/main/resources/db/migration/V013__product_building.sql",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "fbd6c524d752e21d9816c30d785526d06b1ba57de9c53b4ae0fb77b3b7c8a025"
+    },
+    {
+      "path": "src/main/resources/db/preview/schema.sql",
+      "status": "modified",
+      "before_sha256": "80a187cbb3c354c497f22d35fd21d62187cd206cfa17f3fb64a8888e4560173c",
+      "after_sha256": "251f469fe7bee8e02dc7b26b2e538b8fe5789a339b6ec4e521cbbb7c9f09bc15"
+    },
+    {
+      "path": "src/main/resources/templates/home.html",
+      "status": "modified",
+      "before_sha256": "1560ca6b9ad8cf3ff00beeb6ee3cedb238429beaaa00662888a414a6779fead2",
+      "after_sha256": "cfdb7d8e618e1c181c255480a72e447d83b01f60a33a3359e3f1f093e24e3da5"
+    },
+    {
+      "path": "src/main/resources/templates/order/contact.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "b316b4e53caa41df37ce5cdfd9bcb3787ffa578774982c53214a8136cefce713"
+    },
+    {
+      "path": "src/main/resources/templates/order/detail.html",
+      "status": "modified",
+      "before_sha256": "80350ada21220d05021f5c9b33977763b52f6af83763628c51d879b57d3c3c98",
+      "after_sha256": "07e0bdb0d80d639e8812ad996cd994e279982b7277e487e1e60845f28d482edc"
+    },
+    {
+      "path": "src/main/resources/templates/product/detail.html",
+      "status": "modified",
+      "before_sha256": "e286433c8fc938feeb4cf87fe4ad1c3f305ca6a28a786b830bbfc7e7037efe77",
+      "after_sha256": "f995c30e907cd336e2ad1af046f72fc242df3e59b20fdf21ca5c7c05a2fa784b"
+    },
+    {
+      "path": "src/main/resources/templates/product/form.html",
+      "status": "modified",
+      "before_sha256": "ccdfd48939aa2c3e35cc3c616b0c7d419236ab1df0f1a70b362d9fbf4d2a1922",
+      "after_sha256": "48c3c2e94f4998b6b1c9df0e7527ed8b503e04150f2f9240c679c176e7ce7fad"
+    },
+    {
+      "path": "src/main/resources/templates/product/mine.html",
+      "status": "modified",
+      "before_sha256": "a42d9827bac516b9068e1c67a8d2d95dacb053455e9b1a27b04ea800ed425d24",
+      "after_sha256": "06f4de2567911c5e450e301909ee02a60ce9e8802944ccbf6b6e1820882945a7"
+    },
+    {
+      "path": "src/main/resources/templates/review/mine.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "d74f1f252e181dc9e053aa4e64ef794f8c408133fcdb6b0343962e238ba33eb7"
+    },
+    {
+      "path": "src/main/resources/templates/review/seller.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "164f96c8fd6556a2863c2bd6df382b3b7389fd90cdae7dd3690aa2a61c80cd64"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/product.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "6d3db4b7f8c860d58d4bb0b55bfbda8898f20acb7d33ce7c061fc8bed5c36dde"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/review.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "09c599a985612ba27fd34bbcdd86d27251f81cae9dc4077c5e03b6ac34e75c8b"
+    },
+    {
+      "path": "src/main/resources/templates/trade-admin/reviews.html",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "bd5fb28badc1a9ce33c159daeeda9d884bc58d253797f7bd2c6d86f0c379035b"
+    },
+    {
+      "path": "src/main/resources/templates/user/center.html",
+      "status": "modified",
+      "before_sha256": "c4dc7967d60ca4ee31cb65cb0d2dd2e5e9dbe74fa62049cf4b78b58f80436f67",
+      "after_sha256": "62e769461a7d70b5dcc03e8ae58039da8241d8b13d48d21d0d1d04233d009935"
+    },
+    {
+      "path": "src/test/java/com/campus/market/AppointmentBuildingMigrationMySqlTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "fb2574dce034ad05c063a769446237607dafdca836ef6689209d0a4b846cb0d7"
+    },
+    {
+      "path": "src/test/java/com/campus/market/OrderWebIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "d981f86f5f30e7fa512ff8ea9a8b7564fd9b90d0be278ebe9d072acb46515d78",
+      "after_sha256": "8eca3fc86ea1fe922b16d2614d217de7551e003e38f20964afd9cfce3a86464e"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductBuildingIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "3cb53c79b589f02acc703cd3c14145bf413a7de72d711d48b60ae3bb42e3fefd"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductBuildingMySqlIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "30133ffcc767846454dd8daa2966002288fef7f017b80bfd6f09b3c0b97643a6"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductGalleryIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "5196207e4ea988e5f6b6167438176ef43d8a7485624ce7924866c638f6f5a024",
+      "after_sha256": "0b99001a9c736de0c065e98e4f2087bf3875401f6afaf5d0a4451112ca5ea141"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductImageIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "d3c31e8f4de773116a473bbc8077d85630a08f1584b07afb72360896fae4c205",
+      "after_sha256": "2c916d32f0fe810b74c1f2f0f16af6b3ededaf85df4018a4423d3e8492da848b"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ProductPublishingIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "180dced64d14bf8961f65e9289cdf188e984a72881759f38bd348777cf2ff2aa",
+      "after_sha256": "f3dab42c0d9d2c4bcb33c976d4d011da4a2cb74cbae218bd6def9c91b7eb97c9"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryMySqlIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "799502a56e9f54e6f52b3d020fe535be629db599b3ce2aadf34c616e5330b7ca"
+    },
+    {
+      "path": "src/test/java/com/campus/market/ReviewEntryWebIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "b4fea1af0fcf4aefedbf5ba2e81f79b8ae27fa4f1045ec916d72b43f511b9c63"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeCompletionFeaturesIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "89d4b2f4cd0a004205b26ad219991a1c8cd7ae406a81c0ddd9c1bc860031c55f"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeCompletionFeaturesMySqlIntegrationTest.java",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "a8f44802506967a899b709aadd8238814c1749ebb79975d951ff8de7e572a44d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/TradeEntryIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "087996cfba38e634ca9aa6920c634786a5b335d8b97dcc135bb366c5fe993b67",
+      "after_sha256": "291c1156a5e6cddb21cd42a28ebc5fae1833254d17a51ac7fcde1399cd1b4d7d"
+    },
+    {
+      "path": "src/test/java/com/campus/market/UserAccountIntegrationTest.java",
+      "status": "modified",
+      "before_sha256": "786e4624f97d6a0330355499181c9267da92c841a09baf86213041fc96aeb134",
+      "after_sha256": "88b6ced37d347e7f3686de798a093fff16a0e01173326603b2071555d527f42a"
+    }
+  ]
+}
