@@ -29,7 +29,7 @@ if ($unreadable -and -not $ValidateOnly) { throw '访问网关由管理员窗口
 if ($Action -eq 'Stop') { if ($running) { Stop-Process -Id $running.Id };return }
 if ($running -and -not $ValidateOnly) {
     if ([Uri]$record.origin -ne $origin -or $record.port -ne $Port) { throw '保护入口正在代理另一地址，请先停止。' }
-    if ($record.configVersion -eq 5) { return }
+    if ($record.configVersion -eq 6) { return }
 }
 if (-not (Test-Path $executable)) { & (Join-Path $PSScriptRoot 'install-caddy.ps1') }
 function New-AccessHash([string]$Secret) {
@@ -67,7 +67,7 @@ if ($accounts.encodingVersion -ne 2) {
 }
 $storage=(Join-Path $root 'caddy-storage').Replace('\','/')
 $lines=@('{','    admin off','    persist_config off','    storage file_system {',('        root "'+$storage+'"'),'    }','}',"http://:$Port {",'    bind 127.0.0.1',
-    '    @dynamic {','        not path /css/* /js/* /images/*','    }',
+    '    @dynamic {','        not path_regexp ^(/w/[a-f0-9]{32})?/(css|js|images)/','    }',
     '    header @dynamic Cache-Control "no-store"','    encode zstd gzip','    basic_auth bcrypt CampusTeam {')
 foreach ($name in $accounts.usernames) {
     $hash=$accounts.hashes.$name
@@ -104,5 +104,5 @@ if ($ValidateOnly) { Write-Output '账号保护与管理员下载授权配置验
 if ($running) { Stop-Process -Id $running.Id;$running.WaitForExit(10000) | Out-Null }
 $arguments=@('run','--config',('"'+$config+'"'),'--adapter','caddyfile')
 $process=Start-Process $executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $run 'stdout.log') -RedirectStandardError (Join-Path $run 'stderr.log') -PassThru
-[ordered]@{pid=$process.Id;startTicks=[string]$process.StartTime.ToUniversalTime().Ticks;origin=$BaseUrl;port=$Port;config=$config;configVersion=5} | ConvertTo-Json | Set-Content $statePath -Encoding UTF8
+[ordered]@{pid=$process.Id;startTicks=[string]$process.StartTime.ToUniversalTime().Ticks;origin=$BaseUrl;port=$Port;config=$config;configVersion=6} | ConvertTo-Json | Set-Content $statePath -Encoding UTF8
 Write-Host "三账号访问保护已启动；账号密码仅保存在 $credentialsPath。"

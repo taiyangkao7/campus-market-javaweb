@@ -767,3 +767,5 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .card-report-tag.tag-danger { background: #c62828; }
 .card-report-tag.tag-obscene { background: #7b1fa2; }
 .card-report-tag.tag-quality { background: #e0a800; color: #3b2f00; }
+
+/* Static art delivery: TEAM-20261201-CACHE-FIX. */
