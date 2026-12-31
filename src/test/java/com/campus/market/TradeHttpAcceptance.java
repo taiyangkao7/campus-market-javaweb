@@ -74,6 +74,18 @@ abstract class TradeHttpAcceptance {
                 assertThat(visible.has("sellerId")).isFalse();assertThat(visible.has("contact")).isFalse();
                 assertThat(get(other,"/product/detail/"+product,200).body()).contains("15栋");
                 get(other,"/admin/trade/products",403);
+                postForm(other,"/product/"+product+"/report",Map.of("reason","独立HTTP举报验收","category","QUALITY"),302);
+                String evidencePath="/audit/"+product+"?fromReport=true";
+                assertThat(get(other,"/",200).body()).doesNotContain("/product/detail/"+product);
+                assertThat(get(other,"/product/list",200).body()).doesNotContain("/product/detail/"+product);
+                get(other,"/api/public/products/"+product,404);
+                postJson(buyer,"/api/orders/create",Map.of("productId",product),404);
+                get(other,evidencePath,403);
+                assertThat(get(admin,"/admin/report/list",200).body()).contains(evidencePath,"独立HTTP举报验收");
+                assertThat(get(admin,evidencePath,200).body()).contains("HTTP交接验收教材","独立HTTP全链路验收","返回举报受理");
+                long reportId=jdbc.queryForObject("SELECT id FROM product_reports WHERE product_id=? AND target_type='PRODUCT'",Long.class,product);
+                postForm(admin,"/admin/report/"+reportId+"/handle",Map.of("decision","DISMISSED","note","独立HTTP复核后驳回"),302);
+                get(other,"/api/public/products/"+product,200);
             });
             stage("06-missing-csrf-cannot-purchase",()->{
                 send(buyer,"POST","/product/"+product+"/purchase","application/x-www-form-urlencoded","",null,403);
@@ -296,6 +308,7 @@ abstract class TradeHttpAcceptance {
         // Only fixture-owned identities; no schema DROP, TRUNCATE, or cleanup against a member database.
         var cleanup=new JdbcTemplate(new DriverManagerDataSource(databaseUrl(),username,password));
         cleanup.update("DELETE FROM trade_moderation_logs WHERE actor_id=?",ADMIN);
+        cleanup.update("DELETE FROM product_reports WHERE reporter_id BETWEEN ? AND ?",SELLER,ADMIN);
         cleanup.update("DELETE FROM reviews WHERE author_id=?",BUYER);
         cleanup.update("DELETE c FROM order_change_requests c JOIN orders o ON o.id=c.order_id WHERE o.seller_id=?",SELLER);
         cleanup.update("DELETE l FROM order_action_logs l JOIN orders o ON o.id=l.order_id WHERE o.seller_id=?",SELLER);

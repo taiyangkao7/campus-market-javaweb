@@ -13,6 +13,9 @@ import com.campus.market.common.exception.BusinessException;
 /** 举报落库与后台受理查询（对象可以是商品或商品留言）。业务校验在 service 层。 */
 @Repository
 public class ProductReportRepository {
+    /** Product reports under review or resolved as valid keep their product off the public catalog. */
+    public static final String HIDES_PRODUCT = "r.target_type = 'PRODUCT' AND r.status IN ('PENDING','PROCESSED')";
+
     private final JdbcTemplate jdbc;
 
     public ProductReportRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -50,7 +53,13 @@ public class ProductReportRepository {
         return count != null && count > 0;
     }
 
-    /** 只有未隐藏的留言可以被举报。 */
+    /** Serialize publication of a product report with a new purchase of the same product. */
+    public boolean lockReportableProduct(long productId) {
+        return !jdbc.query("SELECT id FROM products WHERE id = ? AND deleted_at IS NULL"
+                        + " AND audit_status = 'APPROVED' FOR UPDATE",
+                (rs, row) -> rs.getLong(1), productId).isEmpty();
+    }
+
     /** 管理员证据视图：即使父商品已删除/下架，也返回留言原文与作者。 */
     public record MessageEvidence(long id, long productId, String productTitle, String productState,
                                   String author, String content, boolean hidden, Timestamp createdAt) { }
@@ -99,28 +108,6 @@ public class ProductReportRepository {
                         + " AND target_type = 'PRODUCT' AND product_id = ? AND status = 'PENDING'",
                         Integer.class, reporterId, productId);
         return count != null && count > 0;
-    }
-
-    /** 公开红标：只看商品举报，取未被驳回的最高优先级类别（危险 > 伪劣 > 淫秽）。 */
-    public Optional<String> openCategory(long productId) {
-        return jdbc.query("SELECT category FROM product_reports"
-                + " WHERE product_id = ? AND target_type = 'PRODUCT' AND status IN ('PENDING','PROCESSED')"
-                + " ORDER BY CASE category WHEN 'DANGEROUS' THEN 0 WHEN 'QUALITY' THEN 1 ELSE 2 END, id"
-                + " LIMIT 1", (rs, n) -> rs.getString(1), productId).stream().findFirst();
-    }
-
-    /** 批量取列表页角标：商品 id → 最高优先级类别（危险 > 伪劣 > 淫秽）。 */
-    public java.util.Map<Long, String> openCategories(java.util.List<Long> productIds) {
-        if (productIds == null || productIds.isEmpty()) { return java.util.Map.of(); }
-        String placeholders = String.join(",", java.util.Collections.nCopies(productIds.size(), "?"));
-        java.util.Map<Long, String> result = new java.util.HashMap<>();
-        jdbc.query("SELECT product_id, category FROM product_reports"
-                + " WHERE target_type = 'PRODUCT' AND status IN ('PENDING','PROCESSED')"
-                + " AND product_id IN (" + placeholders + ")"
-                + " ORDER BY CASE category WHEN 'DANGEROUS' THEN 0 WHEN 'QUALITY' THEN 1 ELSE 2 END, id",
-                rs -> { result.putIfAbsent(rs.getLong(1), rs.getString(2)); },
-                productIds.toArray());
-        return result;
     }
 
     public long insert(long reporterId, String targetType, Long productId, Long messageId,

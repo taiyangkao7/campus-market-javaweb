@@ -43,9 +43,6 @@
         <div class="catalog-sort-links"><a th:href="${search.sortUrl(listPath, 'latest')}" th:attr="aria-current=${search.sort == 'latest' ? 'page' : null}">最新发布</a><a th:href="${search.sortUrl(listPath, 'popular')}" th:attr="aria-current=${search.sort == 'popular' ? 'page' : null}">热门商品</a><span th:if="${search.sort == 'popular'}">按收藏人数排序</span></div>
         <div class="product-grid">
           <article class="product-card" th:each="product : ${result.items}">
-            <span class="card-report-tag" th:if="${reportTags != null and reportTags[product.id] != null}"
-                  th:classappend="${reportTags[product.id] == '淫秽'} ? ' tag-obscene' : (${reportTags[product.id] == '伪劣'} ? ' tag-quality' : ' tag-danger')"
-                  th:text="${reportTags[product.id]}">危险</span>
             <a class="product-open" th:href="@{/product/detail/{id}(id=${product.id})}">
               <div class="product-image"><img th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="480" height="360" loading="lazy" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"><span class="condition-tag" th:text="${product.conditionText}">成色见描述</span></div>
               <span class="product-title" th:text="${product.title}">校园好物</span>

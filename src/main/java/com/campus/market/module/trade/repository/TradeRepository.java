@@ -1,5 +1,7 @@
 package com.campus.market.module.trade.repository;
 
+import static com.campus.market.module.report.repository.ProductReportRepository.HIDES_PRODUCT;
+
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.List;
@@ -32,6 +34,12 @@ public class TradeRepository {
         ProductTradeStatus tradeStatus,
         Long currentOrderId,
         boolean deleted) {
+    }
+
+    public boolean hasHidingReportForUpdate(long productId) {
+        return !jdbc.query("SELECT r.id FROM product_reports r WHERE r.product_id = ? AND "
+                        + HIDES_PRODUCT + " LIMIT 1 FOR UPDATE",
+                (rs, row) -> rs.getLong(1), productId).isEmpty();
     }
 
     public Optional<Product> lockProduct(long productId) {

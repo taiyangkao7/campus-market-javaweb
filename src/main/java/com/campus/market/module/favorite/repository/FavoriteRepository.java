@@ -1,5 +1,7 @@
 package com.campus.market.module.favorite.repository;
 
+import static com.campus.market.module.catalog.repository.PublicProductRepository.VISIBLE;
+
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,9 +19,9 @@ public class FavoriteRepository {
         return jdbc.queryForObject("SELECT COUNT(*) FROM favorites WHERE user_id=? AND product_id=?", Long.class, userId, productId) > 0;
     }
     public void lockVisible(long productId) {
-        var visible = jdbc.query("SELECT audit_status,trade_status,deleted_at FROM products WHERE id=? FOR UPDATE",
-                (rs,n) -> "APPROVED".equals(rs.getString(1)) && "ON_SALE".equals(rs.getString(2)) && rs.getTimestamp(3)==null, productId);
-        if (visible.isEmpty() || !visible.getFirst()) throw new BusinessException(ErrorCode.NOT_FOUND);
+        var visible = jdbc.query("SELECT p.id FROM products p WHERE p.id=? AND " + VISIBLE + " FOR UPDATE",
+                (rs, row) -> rs.getLong(1), productId);
+        if (visible.isEmpty()) throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     public void add(long userId, long productId) {
         // The product row lock serializes duplicate inserts, including different HTTP sessions.
@@ -36,13 +38,13 @@ public class FavoriteRepository {
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM favorites WHERE user_id=?", Long.class, userId);
         var items = jdbc.query("""
             SELECT f.id,f.product_id,f.created_at,
-              CASE WHEN p.deleted_at IS NULL AND p.audit_status='APPROVED' AND p.trade_status='ON_SALE' THEN TRUE ELSE FALSE END available,
-              CASE WHEN p.deleted_at IS NULL AND p.audit_status='APPROVED' AND p.trade_status='ON_SALE' THEN p.title ELSE NULL END title,
-              CASE WHEN p.deleted_at IS NULL AND p.audit_status='APPROVED' AND p.trade_status='ON_SALE' THEN p.image_path ELSE NULL END image_path,
-              CASE WHEN p.deleted_at IS NULL AND p.audit_status='APPROVED' AND p.trade_status='ON_SALE' THEN p.price ELSE NULL END price
+              CASE WHEN %1$s THEN TRUE ELSE FALSE END available,
+              CASE WHEN %1$s THEN p.title ELSE NULL END title,
+              CASE WHEN %1$s THEN p.image_path ELSE NULL END image_path,
+              CASE WHEN %1$s THEN p.price ELSE NULL END price
             FROM favorites f LEFT JOIN products p ON p.id=f.product_id
             WHERE f.user_id=? ORDER BY f.created_at DESC,f.id DESC LIMIT ? OFFSET ?
-            """, (rs,n) -> new OwnFavorite(rs.getLong("id"),rs.getLong("product_id"),rs.getBoolean("available"),
+            """.formatted(VISIBLE), (rs,n) -> new OwnFavorite(rs.getLong("id"),rs.getLong("product_id"),rs.getBoolean("available"),
                 rs.getBoolean("available") ? null : "商品暂不可查看",
                 rs.getString("title"),rs.getBoolean("available") ? PublicImage.safeUrl(rs.getString("image_path")) : null,
                 rs.getBigDecimal("price"),rs.getTimestamp("created_at").toLocalDateTime().atOffset(ZoneOffset.ofHours(8))),

@@ -14,12 +14,6 @@
       </div>
     </div>
     <div class="detail-copy">
-      <p class="report-banner" th:if="${reportBadge != null}" role="alert">
-        <span class="report-tag"
-              th:classappend="${reportBadge == '淫秽物品'} ? ' report-tag-obscene' : (${reportBadge == '伪劣物品'} ? ' report-tag-quality' : ' report-tag-danger')"
-              th:text="${reportBadge}">危险商品</span>
-        <span class="report-banner-text">该商品已被同学举报，管理员正在核实，请谨慎交易。</span>
-      </p>
       <p class="eyebrow" th:text="${product.categoryName}">校园好物</p><h1 th:text="${product.title}"></h1>
       <div class="product-price"><small>¥</small><span th:text="${product.price}"></span></div>
       <dl class="product-facts"><div><dt>成色</dt><dd th:text="${product.conditionText}"></dd></div><div><dt>校园区域</dt><dd><span th:text="${product.areaName}"></span><span th:if="${product.building != null}" th:text="${product.building + '栋'}"></span></dd></div><div><dt>发布者</dt><dd th:text="${product.sellerNickname}"></dd></div><div><dt>发布时间</dt><dd><time th:datetime="${product.publishedAt}" th:text="${#temporals.format(product.publishedAt, 'yyyy-MM-dd HH:mm')}"></time></dd></div><div><dt>收藏人数</dt><dd th:text="${product.favoriteCount}"></dd></div></dl>

@@ -16,7 +16,6 @@ import com.campus.market.module.product.image.ProductImageService;
 import com.campus.market.module.trade.service.ReviewService;
 import jakarta.servlet.http.HttpServletResponse;
 import com.campus.market.module.message.service.ProductMessageService;
-import com.campus.market.module.report.repository.ProductReportRepository;
 
 @Controller
 @PublicEndpoint
@@ -28,13 +27,11 @@ public class PublicProductController {
     private final PurchaseEntryService purchases;
     private final ProductImageService images;
     private final ReviewService reviews;
-    private final ProductReportRepository reports;
     private final ProductMessageService messages;
 
     public PublicProductController(PublicProductService products, ProductPageModel pages,FavoriteService favorites,SessionManager sessions,PurchaseEntryService purchases,ProductImageService images,
-            ReviewService reviews, ProductReportRepository reports, ProductMessageService messages) {
+            ReviewService reviews, ProductMessageService messages) {
         this.products=products; this.pages=pages; this.favorites=favorites; this.sessions=sessions; this.purchases=purchases; this.images=images;this.reviews=reviews;
-        this.reports = reports;
         this.messages = messages;
     }
     @GetMapping("/product/list")
@@ -50,13 +47,6 @@ public class PublicProductController {
         model.addAttribute("purchase",purchases.state(sessions.current(request),id));
         model.addAttribute("sellerReview",reviews.publicOverview(products.visibleSellerId(id)).orElse(null));
         response.setHeader("Cache-Control","no-store");
-        // 被举报商品打红标：待处理或已处理属实的举报都算；驳回（DISMISSED）自动撤标。
-        model.addAttribute("reportBadge", reports.openCategory(id)
-                .map(code -> switch (code) {
-                    case "OBSCENE" -> "淫秽物品";
-                    case "QUALITY" -> "伪劣物品";
-                    default -> "危险商品";
-                }).orElse(null));
         model.addAttribute("messages", messages.list(id));
         return "product/detail";
     }

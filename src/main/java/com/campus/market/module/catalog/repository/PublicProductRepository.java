@@ -10,10 +10,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import com.campus.market.common.page.PageResult;
 import com.campus.market.module.catalog.dto.*;
+import static com.campus.market.module.report.repository.ProductReportRepository.HIDES_PRODUCT;
 
 @Repository
 public class PublicProductRepository {
-    private static final String VISIBLE = " p.deleted_at IS NULL AND p.audit_status = 'APPROVED' AND p.trade_status = 'ON_SALE' ";
+    /** Public product predicate for queries using the products alias p. */
+    public static final String VISIBLE = " p.deleted_at IS NULL AND p.audit_status = 'APPROVED' AND p.trade_status = 'ON_SALE'"
+            + " AND NOT EXISTS (SELECT 1 FROM product_reports r WHERE r.product_id = p.id AND " + HIDES_PRODUCT + ") ";
     private static final String FROM = """
         FROM products p
         JOIN categories c ON c.id = p.category_id
@@ -60,7 +63,7 @@ public class PublicProductRepository {
         return jdbc.query("SELECT p.seller_id FROM products p WHERE "+VISIBLE+" AND p.id=?",
                 (rs,row) -> rs.getLong(1),id).stream().findFirst();
     }
-    /** 与公开详情同一套可见性判定：未删除、已通过审核、在售。供其它模块复用，避免各写一份口径。 */
+    /** 与公开详情同一套可见性判定：未删除、已通过审核、在售，且没有待处理或成立的商品举报。供其它模块复用，避免各写一份口径。 */
     public boolean isVisible(long id) {
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM products p WHERE " + VISIBLE + " AND p.id = ?",
                 Integer.class, id);

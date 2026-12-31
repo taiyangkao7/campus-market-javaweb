@@ -2,7 +2,8 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page(${pageTitle}, ~{::section})}">
 <body>
 <section class="container detail-page">
-  <a class="breadcrumb-link" th:href="@{/audit/list}">← 返回审核列表</a>
+  <a class="breadcrumb-link" th:if="${fromReport}" th:href="@{/admin/report/list}">← 返回举报受理</a>
+  <a class="breadcrumb-link" th:unless="${fromReport}" th:href="@{/audit/list}">← 返回审核列表</a>
   <article class="product-detail">
     <div>
       <div class="detail-image"><img th:src="@{${product.imageUrl}}" th:alt="${product.title}" width="640" height="480" decoding="async" th:data-image-fallback="@{/images/product-placeholder.svg}"></div>
@@ -21,7 +22,7 @@
         <div><dt>提交时间</dt><dd th:text="${product.submittedDate}"></dd></div>
       </dl>
       <p class="detail-status" th:text="'审核状态：' + ${product.auditStatus().label()}">审核状态：待审核</p>
-      <div class="detail-actions" th:if="${product.auditStatus().name() == 'PENDING'}">
+      <div class="detail-actions" th:if="${!fromReport and product.auditStatus().name() == 'PENDING'}">
         <form th:action="@{/audit/{id}/approve(id=${product.id})}" method="post" class="inline-form">
           <button type="submit" class="button">通过审核</button>
         </form>
@@ -33,7 +34,7 @@
           <button type="submit" class="button button-outline">驳回</button>
         </form>
       </div>
-      <div class="detail-actions force-off-actions" th:if="${product.auditStatus().name() != 'BLOCKED'}">
+      <div class="detail-actions force-off-actions" th:if="${!fromReport and product.auditStatus().name() != 'BLOCKED'}">
         <form th:action="@{/audit/{id}/block(id=${product.id})}" method="post" class="inline-form"
               th:onsubmit="return confirm('强制下架会关闭未完成订单并屏蔽商品，确认继续吗？');">
           <label class="sr-only" for="block-reason">强制下架原因</label>

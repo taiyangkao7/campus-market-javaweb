@@ -1,5 +1,7 @@
 package com.campus.market.module.product.image;
 
+import static com.campus.market.module.catalog.repository.PublicProductRepository.VISIBLE;
+
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -53,22 +55,20 @@ public class ProductImageRepository {
     public List<String> publicGallery(long productId) {
         return jdbc.query("""
             SELECT i.image_path FROM product_image_uploads i JOIN products p ON p.id=i.product_id
-            WHERE p.id=? AND p.deleted_at IS NULL AND p.audit_status='APPROVED'
-              AND p.trade_status='ON_SALE' AND i.owner_id=p.seller_id
+            WHERE p.id=? AND i.owner_id=p.seller_id AND %s
             ORDER BY i.sort_order,i.image_path
-            """,(rs,n)->rs.getString(1),productId);
+            """.formatted(VISIBLE),(rs,n)->rs.getString(1),productId);
     }
     public record Readable(String storedName,String contentType,long ownerId,boolean unexpired,boolean publicVisible) {}
     public Optional<Readable> find(String name) {
         return jdbc.query("""
             SELECT i.stored_name,i.content_type,i.owner_id,
                 (i.product_id IS NOT NULL OR i.expires_at>CURRENT_TIMESTAMP) unexpired,
-                CASE WHEN p.id IS NOT NULL AND p.seller_id=i.owner_id AND p.deleted_at IS NULL
-                    AND p.audit_status='APPROVED' AND p.trade_status='ON_SALE'
+                CASE WHEN p.id IS NOT NULL AND p.seller_id=i.owner_id AND %s
                     THEN TRUE ELSE FALSE END public_visible
             FROM product_image_uploads i LEFT JOIN products p ON p.id=i.product_id
             WHERE i.stored_name=?
-            """,(rs,n)->new Readable(rs.getString("stored_name"),rs.getString("content_type"),
+            """.formatted(VISIBLE),(rs,n)->new Readable(rs.getString("stored_name"),rs.getString("content_type"),
                 rs.getLong("owner_id"),rs.getBoolean("unexpired"),rs.getBoolean("public_visible")),name)
             .stream().findFirst();
     }

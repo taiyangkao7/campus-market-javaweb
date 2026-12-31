@@ -42,9 +42,11 @@ public class ProductAuditController {
 
     /** 管理员专用商品详情：公开详情页会过滤待审商品返回 404，审核员需要检查描述与图片。 */
     @GetMapping("/audit/{id}")
-    public String detail(@PathVariable long id, Model model,HttpServletRequest request) {
-        model.addAttribute("pageTitle", "审核详情");
-        model.addAttribute("activeNav", "audit");
+    public String detail(@PathVariable long id, @RequestParam(defaultValue = "false") boolean fromReport,
+                         Model model, HttpServletRequest request) {
+        model.addAttribute("pageTitle", fromReport ? "举报商品详情" : "审核详情");
+        model.addAttribute("activeNav", fromReport ? "admin-report" : "audit");
+        model.addAttribute("fromReport", fromReport);
         var product=audits.detail(id);
         model.addAttribute("product", product);
         model.addAttribute("gallery",images.viewerGallery(sessions.require(request),id,product.sellerId()));

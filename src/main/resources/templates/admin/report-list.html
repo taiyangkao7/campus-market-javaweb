@@ -37,7 +37,7 @@
       <tr th:each="row : ${rows}">
         <td th:text="${row.id()}">1</td>
         <td>
-          <a th:if="${row.targetType() == 'PRODUCT'}" th:href="@{/product/detail/{id}(id=${row.productId()})}" th:text="${row.targetLabel()}">商品</a>
+          <a th:if="${row.targetType() == 'PRODUCT'}" th:href="@{/audit/{id}(id=${row.productId()},fromReport=true)}" th:text="${row.targetLabel()}">商品</a>
           <a th:if="${row.targetType() == 'MESSAGE'}" th:href="@{/admin/report/message/{id}(id=${row.messageId()})}" th:text="${row.targetLabel()}">留言</a>
         </td>
         <td th:text="${row.reporter()}">举报人</td>
@@ -63,7 +63,7 @@
             <input type="text" name="note" maxlength="300" required placeholder="处理说明（必填）" aria-label="处理说明">
             <button class="link-button" type="submit">提交处理</button>
           </form>
-          <form th:if="${row.status() == 'PENDING'}" method="post"
+          <form th:if="${row.status() == 'PENDING' and row.targetType() == 'PRODUCT'}" method="post"
                 th:action="@{/admin/report/{id}/handle-and-block(id=${row.id()})}"
                 th:onsubmit="return confirm('会立即屏蔽并下架该商品，未完成订单同时关闭，确认吗？');">
             <input type="text" name="note" maxlength="300" required placeholder="下架原因（必填）" aria-label="下架原因">

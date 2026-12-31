@@ -86,11 +86,11 @@ class ReportIntegrationTest {
     }
 
     @Test
-    void duplicatePendingReportIsConflict() throws Exception {
+    void duplicatePendingReportDoesNotCreateAnotherRecord() throws Exception {
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded").session(session(3, Role.USER)).with(csrf()).param("reason", "第一次"))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded").session(session(3, Role.USER)).with(csrf()).param("reason", "第二次"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM product_reports WHERE product_id = 601", Integer.class))
                 .isEqualTo(1);
     }
@@ -169,12 +169,12 @@ class ReportIntegrationTest {
     }
 
     @Test
-    void afterHandlingTheSamePersonCanReportAgain() throws Exception {
+    void afterDismissalTheSamePersonCanReportAgain() throws Exception {
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded").session(session(3, Role.USER)).with(csrf()).param("reason", "第一次"))
                 .andExpect(status().is3xxRedirection());
         long first = pendingReportId();
         mvc.perform(post("/admin/report/" + first + "/handle").session(session(2, Role.ADMIN)).with(csrf())
-                .param("decision", "PROCESSED").param("note", "已处理")).andExpect(status().is3xxRedirection());
+                .param("decision", "DISMISSED").param("note", "不成立")).andExpect(status().is3xxRedirection());
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded").session(session(3, Role.USER)).with(csrf()).param("reason", "处理后又发现"))
                 .andExpect(status().is3xxRedirection());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM product_reports WHERE product_id = 601", Integer.class))
@@ -182,45 +182,49 @@ class ReportIntegrationTest {
     }
 
     @Test
-    void reportedProductShowsRedBadgeOnDetailPage() throws Exception {
+    void productReportHidesPublicPagesAndKeepsAdminEvidenceAvailable() throws Exception {
+        mvc.perform(get("/")).andExpect(content().string(containsString("公开商品")));
+        mvc.perform(get("/product/list").param("keyword", "公开商品"))
+                .andExpect(content().string(containsString("公开商品")));
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded")
                         .session(session(3, Role.USER)).with(csrf())
                         .param("reason", "疑似管制刀具").param("category", "DANGEROUS"))
                 .andExpect(status().is3xxRedirection());
-        mvc.perform(get("/product/detail/601"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("危险商品")))
-                .andExpect(content().string(containsString("report-tag-danger")))
-                .andExpect(content().string(containsString("该商品已被同学举报")));
+
+        mvc.perform(get("/")).andExpect(content().string(not(containsString("公开商品"))));
+        mvc.perform(get("/product/list").param("keyword", "公开商品"))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("/product/detail/601"))));
+        mvc.perform(get("/api/public/products").param("keyword", "公开商品"))
+                .andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/product/detail/601")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/public/products/601/images")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/orders/create").session(session(2, Role.ADMIN)).with(csrf())
+                        .contentType("application/json").content("{\"productId\":601}"))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT trade_status FROM products WHERE id = 601", String.class))
+                .isEqualTo("ON_SALE");
+
+        mvc.perform(get("/admin/report/list").session(session(2, Role.ADMIN)))
+                .andExpect(content().string(containsString("/audit/601?fromReport=true")))
+                .andExpect(content().string(containsString("疑似管制刀具")));
+        mvc.perform(get("/audit/601").param("fromReport", "true").session(session(3, Role.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/audit/601").param("fromReport", "true").session(session(2, Role.ADMIN)))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("公开商品")))
+                .andExpect(content().string(containsString("返回举报受理")));
     }
 
     @Test
-    void obsceneReportUsesPurpleBadge() throws Exception {
-        mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded")
-                        .session(session(3, Role.USER)).with(csrf())
-                        .param("reason", "低俗图片").param("category", "OBSCENE"))
+    void processedProductReportRemainsHiddenAfterAnotherReportIsDismissed() throws Exception {
+        jdbc.update("""
+                INSERT INTO product_reports(reporter_id, product_id, reason, status)
+                VALUES (2, 601, '已核实的举报', 'PROCESSED'), (3, 601, '待核实的举报', 'PENDING')
+                """);
+        long pending = pendingReportId();
+        mvc.perform(post("/admin/report/" + pending + "/handle").session(session(2, Role.ADMIN)).with(csrf())
+                        .param("decision", "DISMISSED").param("note", "此条不成立"))
                 .andExpect(status().is3xxRedirection());
-        mvc.perform(get("/product/detail/601"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("淫秽物品")))
-                .andExpect(content().string(containsString("report-tag-obscene")));
-    }
-
-    @Test
-    void qualityReportShowsYellowBadgeOnDetailAndList() throws Exception {
-        mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded")
-                        .session(session(3, Role.USER)).with(csrf())
-                        .param("reason", "收到的是假货").param("category", "QUALITY"))
-                .andExpect(status().is3xxRedirection());
-        mvc.perform(get("/product/detail/601"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("伪劣物品")))
-                .andExpect(content().string(containsString("report-tag-quality")));
-        // 首页/列表卡片右上角角标
-        mvc.perform(get("/product/list"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("card-report-tag")))
-                .andExpect(content().string(containsString("伪劣")));
+        mvc.perform(get("/product/detail/601")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -246,6 +250,7 @@ class ReportIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT target_type FROM product_reports WHERE message_id = ?", String.class, messageId))
                 .isEqualTo("MESSAGE");
+        mvc.perform(get("/product/detail/601")).andExpect(status().isOk());
         mvc.perform(get("/admin/report/list").session(session(2, Role.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("留言：")));
@@ -270,7 +275,7 @@ class ReportIntegrationTest {
     }
 
     @Test
-    void dismissedReportRemovesTheBadge() throws Exception {
+    void dismissingTheOnlyReportRestoresPublicVisibility() throws Exception {
         mvc.perform(post("/product/601/report").contentType("application/x-www-form-urlencoded")
                         .session(session(3, Role.USER)).with(csrf())
                         .param("reason", "举报不实").param("category", "DANGEROUS"))
@@ -278,9 +283,9 @@ class ReportIntegrationTest {
         long id = pendingReportId();
         mvc.perform(post("/admin/report/" + id + "/handle").session(session(2, Role.ADMIN)).with(csrf())
                 .param("decision", "DISMISSED").param("note", "核实后不成立")).andExpect(status().is3xxRedirection());
-        mvc.perform(get("/product/detail/601"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("该商品已被同学举报"))));
+        mvc.perform(get("/product/detail/601")).andExpect(status().isOk());
+        mvc.perform(get("/")).andExpect(content().string(containsString("公开商品")));
+        mvc.perform(get("/product/list")).andExpect(content().string(containsString("公开商品")));
     }
 
     @Test

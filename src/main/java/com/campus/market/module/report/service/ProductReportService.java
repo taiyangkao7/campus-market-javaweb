@@ -33,7 +33,7 @@ public class ProductReportService implements ProductReportSubmission {
     public Receipt submit(SessionUser actor, long productId, String reason, String category) {
         SessionUser reporter = access.active(actor);
         String text = validate(reason, category);
-        if (productId < 1 || !reports.productReportable(productId)) { throw new BusinessException(ErrorCode.NOT_FOUND); }
+        if (productId < 1 || !reports.lockReportableProduct(productId)) { throw new BusinessException(ErrorCode.NOT_FOUND); }
         if (reports.hasPending(reporter.id(), "PRODUCT", productId, null)) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }

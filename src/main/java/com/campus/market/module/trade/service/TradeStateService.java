@@ -105,6 +105,10 @@ public class TradeStateService {
             throw fail(ErrorCode.STATE_CONFLICT);
         }
 
+        if (trades.hasHidingReportForUpdate(productId)) {
+            throw fail(ErrorCode.NOT_FOUND);
+        }
+
         if (participants.stream().noneMatch(user -> user.id() == product.sellerId())) {
             throw fail(ErrorCode.STATE_CONFLICT);
         }
